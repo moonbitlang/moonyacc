@@ -81,7 +81,13 @@ fn Emitter::jump(
   routes : Map[Int32, @control_flow.Transfer],
 ) -> @mbt_ast.Block {
   let statements = self.copies(edge)
-  statements.append(self.control_transfer(edge.target, routes[edge.target]))
+  let route = routes[edge.target]
+  statements.append(
+    match route {
+      Exit => self.exit_region(edge.target)
+      _ => ControlLevel::Blocks.transfer(edge.target, route)
+    },
+  )
   body(statements)
 }
 
@@ -104,7 +110,7 @@ fn Emitter::terminator(
         checkpoint,
       )
     Return(entry, value) =>
-      if self.shared_context {
+      if self.uses_context() {
         body([
           Assign(
             self.machine("_yy_result"),
@@ -116,7 +122,7 @@ fn Emitter::terminator(
         body([Return(call("YYAccept_\{entry}", [self.value(value)]))])
       }
     Stop =>
-      if self.shared_context {
+      if self.uses_context() {
         body([Return(self.resource_call("yy_stop"))])
       } else {
         self.stop_body()

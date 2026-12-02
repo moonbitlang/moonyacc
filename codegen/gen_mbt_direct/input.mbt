@@ -152,7 +152,7 @@ fn Emitter::read_lookahead(
   // call the lexer directly and capture its result in this block. The lexer
   // never receives the parser frame, and scalar definitions stay visible to
   // resource analysis. Array input retains its shared bounds/EOI helper.
-  let read = if self.shared_context &&
+  let read = if self.uses_context() &&
     !(self.optimize_resources && self.input_mode is Pull) {
     value_block(self.resource_call("yy_read_token"))
   } else {

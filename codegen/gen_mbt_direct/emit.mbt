@@ -19,12 +19,12 @@ fn Emitter::parser_items(
     }) {
     items.append(self.token_items())
   }
-  if self.shared_context {
+  if self.uses_context() {
     items.push(self.context_item())
     items.append(self.shared_helpers())
   }
   items.push(self.parse_item(no_comments))
-  if self.shared_context {
+  if self.uses_context() {
     for region in 0..<self.control.regions.length() {
       items.push(self.region_item(region, no_comments))
     }
@@ -56,7 +56,7 @@ fn Emitter::parser_items(
 
 ///|
 fn Emitter::shared_helpers(self : Emitter) -> Array[@mbt_ast.Item] {
-  if !self.shared_context {
+  if !self.uses_context() {
     return []
   }
   let items = []

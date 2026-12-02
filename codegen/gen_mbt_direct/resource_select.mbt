@@ -21,7 +21,7 @@ fn ResourcePlan::access_count(
 /// Retain a scalar only if frame accesses decrease without increasing emitted
 /// AST work. A fixed order bounds the search; no grammar or profile is queried.
 fn Emitter::select_resources(self : Emitter) -> Emitter {
-  guard self.resources is Some(plan) && self.shared_context else { return self }
+  guard self.resources is Some(plan) && self.uses_context() else { return self }
   let scopes = self.control.regions.mapi((region, _) => {
     let available = self.regional_resources(region)
     let mut scope = { ..available, used: Set([]), }

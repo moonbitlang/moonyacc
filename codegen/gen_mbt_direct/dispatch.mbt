@@ -99,7 +99,7 @@ fn Emitter::render_region(
 ) -> @mbt_ast.Block {
   let control = self.control.regions[region].control
   let statements = []
-  let scoped = if self.shared_context {
+  let scoped = if self.uses_context() {
     let slots = self.regional_slots(region)
     statements.append(self.region_locals(slots))
     statements.append(self.resource_declarations(resources))
