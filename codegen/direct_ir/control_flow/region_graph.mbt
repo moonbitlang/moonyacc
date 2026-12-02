@@ -3,16 +3,15 @@
 /// on the original edges; only their common outer destination is deduplicated.
 fn Plan::region_graph(self : Plan) -> Graph {
   let successors = self.regions.mapi((id, region) => {
-    let targets : Set[Int32] = Set([])
-    for label in region.members {
-      for next in self.source.blocks[label].terminator.successors() {
-        let owner = self.owner[next]
-        if owner != id {
-          targets.insert(owner)
-        }
-      }
-    }
-    let row = targets.to_array()
+    let edges = region.members
+      .iter()
+      .flat_map(label => {
+        self.source.blocks[label].terminator.successors().iter()
+      })
+    let targets = edges
+      .map(label => self.owner[label])
+      .filter(owner => owner != id)
+    let row = Set::from_iter(targets).to_array()
     row.sort()
     row
   })

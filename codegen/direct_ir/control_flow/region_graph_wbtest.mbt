@@ -73,3 +73,14 @@ test "single region needs no outer tree" {
   let original = graph_plan(graph_program([[1], []], [0]))
   assert_true(original.fuse_regions().region_control is None)
 }
+
+///|
+test "fusion costing replaces crossed function boundaries with their outer routes" {
+  let plan = grouped_test_plan([[1], [2], [3], []], [0], [[0, 1], [2, 3]])
+  let split = plan.transfer_cost()
+  let fused = plan.fuse_regions().transfer_cost()
+  assert_eq(split.exits, 1)
+  assert_eq(fused.exits, 0)
+  assert_eq(fused.selectors, 0)
+  assert_true(fused.no_worse_than(split))
+}

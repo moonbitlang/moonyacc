@@ -31,3 +31,19 @@ test "inner and outer jumps with the same scope number use separate labels" {
     is [ContinueTo("_yy_loop_0", [Unit])],
   )
 }
+
+///|
+test "fusion trials are bounded independently of the number of LR states" {
+  assert_false(can_trial_fusion(20, 1))
+  assert_true(can_trial_fusion(FUSION_BLOCK_LIMIT, FUSION_REGION_LIMIT))
+  assert_false(can_trial_fusion(FUSION_BLOCK_LIMIT + 1, 2))
+  assert_false(can_trial_fusion(100, FUSION_REGION_LIMIT + 1))
+}
+
+///|
+test "removed selectors can pay for limited body growth" {
+  assert_true(fusion_fits(400, 405, 5))
+  assert_false(fusion_fits(400, 406, 5))
+  assert_false(fusion_fits(400, 451, 100))
+  assert_true(fusion_fits(400, 389, 0))
+}

@@ -251,7 +251,9 @@ pub fn Plan::validate(self : Plan) -> Unit raise InvalidControl {
   require(self.stride > 0, "invalid address stride")
   require((self.stride & (self.stride - 1)) == 0, "non-binary address stride")
   let members = Set([])
-  let exported = Set([])
+  let exported = Set::from_iter(
+    self.regions.iter().flat_map(r => r.entries.iter()),
+  )
   for index, region in self.regions {
     require(!region.entries.is_empty(), "region has no entry")
     require(region.entries.length() <= self.stride, "entry address overflow")
@@ -265,7 +267,6 @@ pub fn Plan::validate(self : Plan) -> Unit raise InvalidControl {
     }
     for offset, entry in region.entries {
       require(region.members.contains(entry), "entry not in its region")
-      exported.insert(entry)
       require(
         self.addresses[entry] == index * self.stride + offset,
         "invalid entry address",
