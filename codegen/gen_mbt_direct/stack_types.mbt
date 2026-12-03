@@ -30,7 +30,7 @@ fn StackStorage::new(
   for block in program.blocks {
     for instruction in block.all_instructions() {
       if instruction is Push({ symbol: Some(symbol), .. }, _) {
-        pushed.add(symbol)
+        pushed.insert(symbol)
       }
     }
   }
@@ -96,7 +96,7 @@ fn Emitter::stack_storage(
   self : Emitter,
 ) -> Array[(@mbt_ast.Field, @mbt_ast.Expr)] {
   let fields : Array[(@mbt_ast.Field, @mbt_ast.Expr)] = if !self.has_stack {
-    if self.shared_context && self.needs_initial_state {
+    if self.uses_context() && self.needs_initial_state {
       [
         (
           { name: "initial_state", type_: type_("Int"), mutable: false, },

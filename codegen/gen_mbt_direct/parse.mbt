@@ -49,7 +49,7 @@ fn Emitter::parse_parameters(self : Emitter) -> Array[@mbt_ast.Parameter] {
 ///|
 fn Emitter::initial_state(self : Emitter) -> Array[@mbt_ast.Stmt] {
   let statements = []
-  if self.input_mode is Array && !self.shared_context {
+  if self.input_mode is Array && !self.uses_context() {
     statements.push(@mbt_ast.Stmt::LetMut("cursor", None, Int(0)))
   }
   if self.support.input_layout is TokenOnly {
@@ -72,7 +72,7 @@ fn Emitter::initial_state(self : Emitter) -> Array[@mbt_ast.Stmt] {
       Eval(call("ignore", [position]))
     },
   )
-  if !self.shared_context &&
+  if !self.uses_context() &&
     self.input_mode is Array &&
     self.support.tracks_positions() {
     let position = @mbt_ast.Expr::Ident("initial_position")
@@ -90,12 +90,15 @@ fn Emitter::initial_state(self : Emitter) -> Array[@mbt_ast.Stmt] {
 ///|
 fn Emitter::parse_item(self : Emitter, no_comments : Bool) -> @mbt_ast.Item {
   let statements = self.initial_state()
-  if self.shared_context {
+  if self.uses_context() {
     statements.push(self.context_binding())
     statements.push(self.region_dispatch())
   } else {
     statements.append(self.local_storage())
-    let code = self.region_body(0, no_comments)
+    let code = match self.control.region_control {
+      Some(tree) => self.fused_body(tree, no_comments)
+      None => self.region_body(0, no_comments)
+    }
     statements.append(code.statements)
     if code.result is Some(value) {
       statements.push(Eval(value))

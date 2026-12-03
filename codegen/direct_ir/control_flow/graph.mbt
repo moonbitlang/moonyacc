@@ -12,23 +12,27 @@ fn Graph::new(source : @direct_ir.Program) -> Graph {
     targets.sort()
     targets
   })
+  Graph::from_successors(successors, Set(source.entries.map(e => e.block)))
+}
+
+///|
+fn Graph::from_successors(
+  successors : Array[Array[Int32]],
+  roots : Set[Int32],
+) -> Graph {
   let predecessors : Array[Array[Int32]] = successors.map(_ => [])
   for node, targets in successors {
     for target in targets {
       predecessors[target].push(node)
     }
   }
-  let graph = {
-    successors,
-    predecessors,
-    roots: Set(source.entries.map(e => e.block)),
-  }
+  let graph = { successors, predecessors, roots, }
   // Give unreachable source components private analysis roots once, before
   // computing dominance. Region planning must not invent new dominance facts.
-  let nodes = source.blocks.mapi((i, _) => i)
+  let nodes = successors.mapi((i, _) => i)
   for component in graph.components(nodes) {
     if graph.entries(component).is_empty() {
-      graph.roots.add(component[0])
+      graph.roots.insert(component[0])
     }
   }
   graph
@@ -53,7 +57,7 @@ fn Graph::postorder(self : Graph, nodes : Array[Int32]) -> Array[Int32] {
     if seen.contains(root) {
       continue
     }
-    seen.add(root)
+    seen.insert(root)
     let work = [(root, 0)]
     while work.pop() is Some((node, index)) {
       if index == self.successors[node].length() {
@@ -62,7 +66,7 @@ fn Graph::postorder(self : Graph, nodes : Array[Int32]) -> Array[Int32] {
         work.push((node, index + 1))
         let next = self.successors[node][index]
         if allowed.contains(next) && !seen.contains(next) {
-          seen.add(next)
+          seen.insert(next)
           work.push((next, 0))
         }
       }
@@ -84,14 +88,14 @@ fn Graph::components(self : Graph, nodes : Array[Int32]) -> Array[Array[Int32]] 
     if seen.contains(root) {
       continue
     }
-    seen.add(root)
+    seen.insert(root)
     let component = []
     let work = [root]
     while work.pop() is Some(node) {
       component.push(node)
       for prev in self.predecessors[node] {
         if allowed.contains(prev) && !seen.contains(prev) {
-          seen.add(prev)
+          seen.insert(prev)
           work.push(prev)
         }
       }

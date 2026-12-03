@@ -68,7 +68,7 @@ fn long_stack_symbols(
 fn extend_states(target : Set[Int32], source : Set[Int32]) -> Bool {
   let before = target.length()
   for state in source {
-    target.add(state)
+    target.insert(state)
   }
   target.length() != before
 }
@@ -94,7 +94,7 @@ fn stack_predecessors(
   for source, edges in transitions {
     for (_, target) in edges {
       guard !cells[target].is_empty() else { continue }
-      cells[target][0].add(source)
+      cells[target][0].insert(source)
       enqueue(target, 0)
     }
   }
@@ -125,7 +125,7 @@ fn automaton_origins(
   })
   let pending = []
   for entry, root in roots {
-    origins[root].add(entry)
+    origins[root].insert(entry)
     pending.push(root)
   }
   while pending.pop() is Some(source) {
@@ -176,12 +176,12 @@ pub fn analyze_stack(
   for state in automaton.states {
     for (_, decision) in state.action {
       match decision {
-        Reduce(production) => sites[production.num].add(state.num)
+        Reduce(production) => sites[production.num].insert(state.num)
         Accept =>
           for item in state.iter_item_groups() {
             if item.core.dot == item.core.production.rhs.length() &&
               grammar.starts.contains(item.core.production) {
-              sites[item.core.production.num].add(state.num)
+              sites[item.core.production.num].insert(state.num)
             }
           }
         _ => ()

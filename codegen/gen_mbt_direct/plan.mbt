@@ -18,7 +18,8 @@ priv struct Emitter {
   resource_written : Set[Int32]
   resource_entry_writes : Map[Int32, Set[Int32]]
   resource_regions : Array[RegionalResources]
-  shared_context : Bool
+  // Present while rendering an inner region in a fused function.
+  region_scope : RegionScope?
   has_stack : Bool
   diagnostics : Bool
   journal : Bool
@@ -34,6 +35,11 @@ priv struct Emitter {
   maxima : Array[Int32]
   local_slots : Set[(Int32, Int32)]
   region_errors : Set[Int32]
+}
+
+///|
+fn Emitter::uses_context(self : Emitter) -> Bool {
+  self.control.regions.length() > 1 && self.control.region_control is None
 }
 
 ///|
@@ -147,7 +153,7 @@ fn Emitter::with_plan(
     resource_written: Set([]),
     resource_entry_writes: Map([]),
     resource_regions: [],
-    shared_context: control.regions.length() > 1,
+    region_scope: None,
     has_stack,
     cache_state: has_stack && reads_state,
     diagnostics,
@@ -171,7 +177,7 @@ fn Emitter::with_plan(
   }
   for index, region in control.regions {
     if region.members.any(label => program.blocks[label].terminator.can_stop()) {
-      self.region_errors.add(index)
+      self.region_errors.insert(index)
     }
   }
   coalesce_results(program.blocks, self.slots)
@@ -210,13 +216,13 @@ fn Emitter::allocate_parameters(
 
 ///|
 fn Emitter::machine(self : Emitter, name : String) -> @mbt_ast.Expr {
-  if self.shared_context &&
+  if self.uses_context() &&
     self.resources is Some(plan) &&
     plan.catalog.names.get(name) is Some(id) &&
     self.resource_locals.contains(id) {
     return Ident(resource_local(id))
   }
-  if self.shared_context {
+  if self.uses_context() {
     Field(Ident("_env"), Named(name))
   } else {
     Ident(name)

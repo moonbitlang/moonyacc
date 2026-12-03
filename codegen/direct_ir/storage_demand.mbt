@@ -20,7 +20,7 @@ pub fn Program::storage_demand(
   let mut changed = true
   fn use_(value : Value) {
     if value is Reg(reg) && !registers.contains(reg.id) {
-      registers.add(reg.id)
+      registers.insert(reg.id)
       changed = true
     }
   }
@@ -33,7 +33,7 @@ pub fn Program::storage_demand(
       return
     }
     if !fields[symbol].contains(field) {
-      fields[symbol].add(field)
+      fields[symbol].insert(field)
       changed = true
     }
   }

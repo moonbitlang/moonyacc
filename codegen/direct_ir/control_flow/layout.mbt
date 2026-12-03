@@ -58,15 +58,23 @@ pub fn Plan::transfer_cost(self : Plan) -> TransferCost {
   let mut exits = 0
   let mut entries = 0
   let mut fixed_exits = 0
-  fn visit(control : Control) -> Unit {
+  let outer = self.region_control.map(tree => {
+    self.regions.mapi((id, _) => tree.routes_for(id).unwrap())
+  })
+  fn visit(control : Control, region : Int32?) -> Unit {
     match control {
       Run(label, routes) => {
-        let fixed = Set::from_iter(
-            self.source.blocks[label].terminator.successors().iter(),
-          ).length() ==
-          1
-        for target in self.source.blocks[label].terminator.successors() {
-          match routes[target] {
+        // Charge each original edge, including two edges that enter
+        // different blocks in the same destination region.
+        guard region is Some(region) else { return }
+        let targets = self.source.blocks[label].terminator.successors()
+        let fixed = Set(targets).length() == 1
+        for target in targets {
+          let route = match (routes[target], outer) {
+            (Exit, Some(outer)) => outer[region][self.owner[target]]
+            (route, _) => route
+          }
+          match route {
             Enter(_) | Dispatch(_) => selectors += 1
             Exit => {
               exits += 1
@@ -80,18 +88,22 @@ pub fn Plan::transfer_cost(self : Plan) -> TransferCost {
       }
       Sequence(nodes) =>
         for node in nodes {
-          visit(node)
+          visit(node, region)
         }
-      Scope(_, body) | Loop(_, body) | Dispatch(_, _, body) => visit(body)
+      Scope(_, body) | Loop(_, body) | Dispatch(_, _, body) =>
+        visit(body, region)
       Switch(cases) =>
         for (_, body) in cases {
-          visit(body)
+          visit(body, region)
         }
       Select(arms) => if arms.length() > 1 { entries += 1 }
     }
   }
-  for region in self.regions {
-    visit(region.control)
+  for id, region in self.regions {
+    visit(region.control, Some(id))
+  }
+  if self.region_control is Some(tree) {
+    visit(tree, None)
   }
   { selectors, exits, entries, fixed_exits, }
 }
@@ -105,7 +117,7 @@ pub fn Plan::continuation_candidates(self : Plan) -> Array[Int32] {
     match control {
       Dispatch(_, entries, body) => {
         for entry in entries {
-          headers.add(entry)
+          headers.insert(entry)
         }
         visit(body)
       }
@@ -125,7 +137,7 @@ pub fn Plan::continuation_candidates(self : Plan) -> Array[Int32] {
               self.source.blocks[target].terminator.successors().iter(),
             ).length() ==
             1 {
-            headers.add(target)
+            headers.insert(target)
           }
         }
       Select(_) => ()

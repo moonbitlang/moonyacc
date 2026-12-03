@@ -1,7 +1,7 @@
 ///|
-/// A control-only lowering of the checked CFG. Run references the original
-/// block: instructions, token binders and parallel edge arguments have exactly
-/// one owner. Administrative scopes perform no parser effects.
+/// A structured tree over CFG nodes. Inner Run nodes reference source blocks;
+/// outer Run nodes reference the regions containing those blocks. Parser
+/// instructions and edge arguments belong to the original block.
 pub(all) enum Control {
   Run(Int32, Map[Int32, Transfer])
   Sequence(Array[Control])
@@ -15,8 +15,8 @@ pub(all) enum Control {
 ///|
 /// Next uses the checked lexical continuation without an extra branch.
 /// Break/Continue are lexically scoped. Enter first selects an entry of a
-/// multiple-entry component; Dispatch selects its next iteration. Exit returns
-/// to the outer driver, never calls another region.
+/// multiple-entry component; Dispatch selects its next iteration. Exit targets
+/// an exported block in another region.
 #derive(Eq)
 pub(all) enum Transfer {
   Next
@@ -41,6 +41,9 @@ pub struct Plan {
   owner : Array[Int32]
   addresses : Array[Int32]
   stride : Int32
+  // When present, outer Run nodes are logical regions in one function.
+  // Each inner Exit still targets a specific block through addresses.
+  region_control : Control?
 }
 
 ///|

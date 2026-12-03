@@ -22,8 +22,10 @@ fn first(control : Control) -> Destination raise InvalidControl {
 
 ///|
 priv struct ControlCheck {
-  plan : Plan
-  region : Int32
+  members : Set[Int32]
+  entries : Set[Int32]
+  successors : (Int32) -> Array[Int32]
+  exported : Set[Int32]
   blocks : Set[Int32]
   scopes : Set[Int32]
   used_breaks : Set[Int32]
@@ -40,28 +42,26 @@ fn ControlCheck::route(
   route : Transfer,
   next : Destination?,
 ) -> Unit raise InvalidControl {
-  require(
-    target >= 0 && target < self.plan.source.blocks.length(),
-    "invalid target",
-  )
+  if route is Exit {
+    require(
+      !self.members.contains(target) && self.exported.contains(target),
+      "exit must target another region's entry",
+    )
+  } else {
+    require(self.members.contains(target), "local route leaves its region")
+  }
   match route {
     Next =>
       require(
         next is Some(Block(label)) && target == label,
         "fallthrough changes its CFG destination",
       )
-    Exit => {
-      require(
-        self.plan.owner[target] != self.region,
-        "local edge escapes its region",
-      )
-      require(self.plan.addresses[target] >= 0, "exit targets a private block")
-    }
+    Exit => ()
     Break(id) | Enter(id) => {
       guard self.breaks.get(id) is Some(destination) else {
         raise InvalidControl("break outside its lexical scope")
       }
-      self.used_breaks.add(id)
+      self.used_breaks.insert(id)
       self.destination(target, route, destination)
     }
     Continue(id) | Dispatch(id) => {
@@ -96,7 +96,7 @@ fn ControlCheck::scope(
 ) -> Unit raise InvalidControl {
   require(id >= 0, "invalid scope identifier")
   require(!self.scopes.contains(id), "duplicate scope identifier")
-  self.scopes.add(id)
+  self.scopes.insert(id)
 }
 
 ///|
@@ -112,14 +112,10 @@ fn ControlCheck::node(
 ) -> Bool raise InvalidControl {
   match control {
     Run(label, routes) => {
-      require(
-        label >= 0 && label < self.plan.source.blocks.length(),
-        "invalid Run",
-      )
-      require(self.plan.owner[label] == self.region, "Run in the wrong region")
+      require(self.members.contains(label), "Run in the wrong region")
       require(!self.blocks.contains(label), "duplicated source block")
-      self.blocks.add(label)
-      let targets = Set(self.plan.source.blocks[label].terminator.successors())
+      self.blocks.insert(label)
+      let targets = Set((self.successors)(label))
       require(routes.length() == targets.length(), "incomplete route map")
       for target in targets {
         guard routes.get(target) is Some(route) else {
@@ -132,8 +128,8 @@ fn ControlCheck::node(
     Select(arms) => {
       self.selectors.val += 1
       require(
-        Set(arms.map(p => p.0)) == Set(self.plan.regions[self.region].entries) &&
-        arms.length() == self.plan.regions[self.region].entries.length(),
+        Set(arms.map(p => p.0)) == self.entries &&
+        arms.length() == self.entries.length(),
         "entry selector differs from region interface",
       )
       for (target, route) in arms {
@@ -217,6 +213,35 @@ fn ControlCheck::node(
 }
 
 ///|
+/// Check the lexical destinations against the graph independently at either
+/// level. Only an externally callable entry is a valid escape from a region.
+fn check_control(
+  control : Control,
+  members : Set[Int32],
+  entries : Array[Int32],
+  successors : (Int32) -> Array[Int32],
+  exported : Set[Int32],
+) -> Unit raise InvalidControl {
+  let check = ControlCheck::{
+    members,
+    entries: Set(entries),
+    successors,
+    exported,
+    blocks: Set([]),
+    scopes: Set([]),
+    used_breaks: Set([]),
+    selectors: Ref(0),
+    breaks: Map([]),
+    loops: Map([]),
+    selector: None,
+  }
+  require(first(control) is Gate, "region bypasses its entry selector")
+  require(!check.node(control, None), "region falls through")
+  require(check.selectors.val == 1, "duplicated entry selector")
+  require(check.blocks == members, "region loses a source block")
+}
+
+///|
 pub fn Plan::validate(self : Plan) -> Unit raise InvalidControl {
   let count = self.source.blocks.length()
   require(
@@ -226,6 +251,9 @@ pub fn Plan::validate(self : Plan) -> Unit raise InvalidControl {
   require(self.stride > 0, "invalid address stride")
   require((self.stride & (self.stride - 1)) == 0, "non-binary address stride")
   let members = Set([])
+  let exported = Set::from_iter(
+    self.regions.iter().flat_map(r => r.entries.iter()),
+  )
   for index, region in self.regions {
     require(!region.entries.is_empty(), "region has no entry")
     require(region.entries.length() <= self.stride, "entry address overflow")
@@ -234,7 +262,7 @@ pub fn Plan::validate(self : Plan) -> Unit raise InvalidControl {
         node >= 0 && node < count && !members.contains(node),
         "invalid partition",
       )
-      members.add(node)
+      members.insert(node)
       require(self.owner[node] == index, "inconsistent region ownership")
     }
     for offset, entry in region.entries {
@@ -244,24 +272,27 @@ pub fn Plan::validate(self : Plan) -> Unit raise InvalidControl {
         "invalid entry address",
       )
     }
-    let check = ControlCheck::{
-      plan: self,
-      region: index,
-      blocks: Set([]),
-      scopes: Set([]),
-      used_breaks: Set([]),
-      selectors: Ref(0),
-      breaks: Map([]),
-      loops: Map([]),
-      selector: None,
-    }
-    require(first(region.control) is Gate, "region bypasses its entry selector")
-    require(!check.node(region.control, None), "region falls through")
-    require(check.selectors.val == 1, "duplicated entry selector")
-    require(check.blocks == Set(region.members), "region loses a source block")
+  }
+  for label, address in self.addresses {
+    require(
+      (address >= 0) == exported.contains(label),
+      "invalid exported address",
+    )
+  }
+  for region in self.regions {
+    check_control(
+      region.control,
+      Set(region.members),
+      region.entries,
+      label => self.source.blocks[label].terminator.successors(),
+      exported,
+    )
   }
   require(members.length() == count, "partition loses a source block")
   for entry in self.source.entries {
-    require(self.addresses[entry.block] >= 0, "parser entry is not exported")
+    require(exported.contains(entry.block), "parser entry is not exported")
+  }
+  if self.region_control is Some(control) {
+    self.region_graph().check_region_control(control)
   }
 }

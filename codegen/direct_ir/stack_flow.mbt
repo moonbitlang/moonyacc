@@ -133,9 +133,9 @@ fn StackFlowPass::instruction(
       self.record_above(machine, depth, reg)
       for state in states {
         if self.knowledge.long[state].last() is Some(cell) {
-          symbols.add(cell.symbol)
+          symbols.insert(cell.symbol)
         } else {
-          self.previous_initial.add(reg.id)
+          self.previous_initial.insert(reg.id)
         }
       }
     }

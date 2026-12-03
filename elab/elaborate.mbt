@@ -98,8 +98,8 @@ pub fn elaborate(
   token_payload_rewrite~ : TokenPayloadRewrite,
   force_int_position~ : Bool,
 ) -> ParserSpec raise ElabError {
-  let mut header = @immut/vector.new()
-  let mut trailer = @immut/vector.new()
+  let mut header = @immut/vector.empty()
+  let mut trailer = @immut/vector.empty()
   for decl in ast_spec.decls {
     match decl {
       Header(code, utf8_pos, utf8_len) =>
@@ -177,7 +177,7 @@ pub fn elaborate(
           elaborate_type_expr_with_generic_params(type_, generic_params)
         None => {
           let generic_param = "_\{generic_params.length()}"
-          generic_params.add(generic_param)
+          generic_params.insert(generic_param)
           Param(generic_param)
         }
       }
@@ -379,8 +379,8 @@ pub fn elaborate(
   // JsonCst
 
   if json_cst is Yes {
-    header = @immut/vector.new()
-    trailer = @immut/vector.new()
+    header = @immut/vector.empty()
+    trailer = @immut/vector.empty()
   }
   {
     header,
@@ -446,7 +446,7 @@ fn elaborate_action(
     loc : (Int32, Int32),
   ) raise ElabError {
     guard !visited.contains(desc) else { return }
-    visited.add(desc)
+    visited.insert(desc)
     match desc {
       Dollar(index) => {
         let name = "_dollar\{index}"

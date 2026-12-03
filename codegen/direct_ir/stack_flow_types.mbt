@@ -186,7 +186,7 @@ fn StackFlowPass::new(
 ) -> StackFlowPass {
   let universe = Set([EndOfInput])
   for symbol in 1..<=program.terminal_count {
-    universe.add(Terminal(symbol))
+    universe.insert(Terminal(symbol))
   }
   {
     program,

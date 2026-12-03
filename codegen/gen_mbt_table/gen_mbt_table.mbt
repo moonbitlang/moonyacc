@@ -228,7 +228,7 @@ fn codegen(
   for state in automaton.states {
     for _, decision in state.action {
       if decision is Reduce(production) {
-        used_productions.add(production)
+        used_productions.insert(production)
       }
     }
   }
@@ -309,8 +309,8 @@ fn codegen(
     fn add_symbol_decision(symbol, decision) {
       decision_groups[decision] = decision_groups
         .get(decision)
-        .unwrap_or(@immut/sorted_set.new())
-        .add(symbol)
+        .unwrap_or(@immut/sorted_set.empty())
+        .insert(symbol)
     }
 
     for input, decision in state.action {
