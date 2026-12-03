@@ -95,7 +95,7 @@ fn StateSpecializations::closure(
     if labels.contains(label) {
       continue
     }
-    labels.add(label)
+    labels.insert(label)
     for next in self.expanded.blocks[label].terminator.successors() {
       if next >= self.source.blocks.length() {
         pending.push(next)
@@ -153,7 +153,7 @@ fn StateSpecializations::within_growth(
       selected.push(id)
       remaining = rest
       for label in labels {
-        retained.add(label)
+        retained.insert(label)
       }
     }
   }

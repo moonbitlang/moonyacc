@@ -83,15 +83,7 @@ pub fn[K, V] T::iter(self : T[K, V]) -> Iter[(K, V)] {
 // }
 
 pub fn[K, V] T::iterator2(self : T[K, V]) -> Iter2[K, V] {
-  let mut current_entry = self.entry
-  Iter2::new(fn() {
-    if current_entry is Some(entry) {
-      current_entry = entry.prev
-      return Some((entry.key, entry.value))
-    } else {
-      return None
-    }
-  })
+  Iter2(self.iter())
 }
 
 ///|

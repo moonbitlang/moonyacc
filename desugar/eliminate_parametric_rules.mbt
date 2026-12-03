@@ -31,7 +31,7 @@ pub fn eliminate_rule_args(
           parametric_rule,
           args.foldi(init=env, fn(index, env, arg) {
             let param = parametric_rule.params[index]
-            env.add(param.0, arg)
+            env.insert(param.0, arg)
           }),
           json_cst~,
         )
@@ -55,7 +55,7 @@ pub fn eliminate_rule_args(
       ..rule,
       clauses: rule.clauses.map(fn(clause) {
         let items = clause.items.map(fn(item) {
-          { ..item, term: map_term(item.term, @immut/sorted_map.new()), }
+          { ..item, term: map_term(item.term, @immut/sorted_map.empty()), }
         })
         {
           ..clause,
@@ -89,7 +89,7 @@ pub fn eliminate_rule_args(
     let parametric_rule = parametric_rules.get(parametric_rule_name).unwrap()
     let mut env : @immut/sorted_map.SortedMap[String, @elab.Term] = env
     for index, param in parametric_rule.params {
-      env = env.add(param.0, args[index])
+      env = env.insert(param.0, args[index])
     }
     let type_ = infer_return_type(parametric_rule, env, json_cst~)
     {

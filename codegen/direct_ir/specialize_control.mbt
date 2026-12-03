@@ -107,7 +107,7 @@ fn StateSpecializer::discard_unproductive(self : StateSpecializer) -> Program {
   while failed.pop() is Some(label) {
     for previous in reverse[label] {
       if !self.incomplete.contains(previous) {
-        self.incomplete.add(previous)
+        self.incomplete.insert(previous)
         failed.push(previous)
       }
     }
@@ -119,7 +119,7 @@ fn StateSpecializer::discard_unproductive(self : StateSpecializer) -> Program {
   while work.pop() is Some(label) {
     for previous in reverse[label] {
       if !self.incomplete.contains(previous) && !self.useful.contains(previous) {
-        self.useful.add(previous)
+        self.useful.insert(previous)
         work.push(previous)
       }
     }
