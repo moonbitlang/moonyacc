@@ -17,7 +17,7 @@ fn Emitter::regional_slots(self : Emitter, region : Int32) -> RegionalSlots {
   fn add(registers : Array[@direct_ir.Register], set : Set[(Int32, Int32)]) {
     for reg in registers {
       if self.slots.get(reg.id) is Some(key) {
-        set.add(key)
+        set.insert(key)
       }
     }
   }
@@ -52,7 +52,7 @@ fn Emitter::regional_slots(self : Emitter, region : Int32) -> RegionalSlots {
     edges(block.terminator)
   }
   for key in assigned {
-    used.add(key)
+    used.insert(key)
   }
   // An arbitrary Position has no default value and is stored unwrapped.
   // Keep that existing ABI in the context; semantic slots already have a
@@ -118,7 +118,7 @@ fn Emitter::flush_parameters(
     if self.slots.get(parameter.id) is Some((kind, index) as key) &&
       self.local_slots.contains(key) &&
       !saved.contains(key) {
-      saved.add(key)
+      saved.insert(key)
       let name = self.slot_name(kind, index)
       statements.push(
         @mbt_ast.Stmt::Assign(Field(Ident("_env"), Named(name)), Ident(name)),

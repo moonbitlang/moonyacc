@@ -21,10 +21,10 @@ fn Emitter::stored_context(
   let homes = Set([])
   for _, effect in plan.helpers {
     for id in effect.reads {
-      homes.add(id)
+      homes.insert(id)
     }
     for id in effect.writes {
-      homes.add(id)
+      homes.insert(id)
     }
   }
   for region in 0..<self.control.regions.length() {
@@ -34,7 +34,7 @@ fn Emitter::stored_context(
       .unwrap_or(RegionalResources::empty()).used
     for id in scope.used {
       if !promoted.contains(id) || scope.incoming.contains(id) {
-        homes.add(id)
+        homes.insert(id)
       }
     }
   }
@@ -57,15 +57,15 @@ fn Emitter::regional_resources(
   if self.resources is Some(plan) {
     for entry in self.control.regions[region].entries {
       for id in plan.live[entry] {
-        incoming.add(id)
+        incoming.insert(id)
       }
     }
     for label in self.control.regions[region].members {
       for id in plan.accesses[label] {
-        used.add(id)
+        used.insert(id)
       }
       for id in plan.effects[label].writes {
-        written.add(id)
+        written.insert(id)
       }
     }
   }

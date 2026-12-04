@@ -43,7 +43,7 @@ fn ResourceAnalyzer::statement(
     }
     Assign(dest, value) =>
       if self.catalog.place(dest) is Some(id) {
-        self.direct.add(id)
+        self.direct.insert(id)
         self.access_count += 1
         self
         .expr(value)

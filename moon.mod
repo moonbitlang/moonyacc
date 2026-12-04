@@ -2,10 +2,6 @@ name = "moonbitlang/yacc"
 
 version = "0.7.27"
 
-import {
-  "moonbitlang/async@0.22.4",
-}
-
 readme = "README.md"
 
 repository = "https://github.com/moonbitlang/moonyacc"

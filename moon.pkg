@@ -1,8 +1,8 @@
 import {
   "moonbitlang/core/argparse",
   "moonbitlang/core/env",
-  "moonbitlang/async/fs",
-  "moonbitlang/async/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/yacc/driver",
   "moonbitlang/yacc/codegen",
   "moonbitlang/yacc/codegen/gen_mbt",
@@ -18,5 +18,9 @@ rule(
 dev_build(rule: "gen_version", input: "moon.mod", output: "version.mbt")
 
 supported_targets = "wasm+native"
+
+options(
+  "allow-experimental-packages": true,
+)
 
 pkgtype(kind: "executable")

@@ -8,7 +8,7 @@ fn Program::thread_edge(self : Program, original : Edge) -> Edge {
       // Leave pure forwarding cycles intact, including parameter permutations.
       return original
     }
-    seen.add(edge.target)
+    seen.insert(edge.target)
     let block = self.blocks[edge.target]
     guard block.instructions.is_empty() && block.terminator is Jump(next) else {
       return edge
@@ -63,7 +63,7 @@ fn Program::compact_with_sources(self : Program) -> (Program, Array[Int32]) {
   let pending = self.entries.map(e => e.block)
   while pending.pop() is Some(label) {
     if !reachable.contains(label) {
-      reachable.add(label)
+      reachable.insert(label)
       pending.append(self.blocks[label].terminator.successors())
     }
   }

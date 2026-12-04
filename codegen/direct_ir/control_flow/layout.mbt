@@ -105,7 +105,7 @@ pub fn Plan::continuation_candidates(self : Plan) -> Array[Int32] {
     match control {
       Dispatch(_, entries, body) => {
         for entry in entries {
-          headers.add(entry)
+          headers.insert(entry)
         }
         visit(body)
       }
@@ -125,7 +125,7 @@ pub fn Plan::continuation_candidates(self : Plan) -> Array[Int32] {
               self.source.blocks[target].terminator.successors().iter(),
             ).length() ==
             1 {
-            headers.add(target)
+            headers.insert(target)
           }
         }
       Select(_) => ()

@@ -28,7 +28,7 @@ fn Graph::new(source : @direct_ir.Program) -> Graph {
   let nodes = source.blocks.mapi((i, _) => i)
   for component in graph.components(nodes) {
     if graph.entries(component).is_empty() {
-      graph.roots.add(component[0])
+      graph.roots.insert(component[0])
     }
   }
   graph
@@ -53,7 +53,7 @@ fn Graph::postorder(self : Graph, nodes : Array[Int32]) -> Array[Int32] {
     if seen.contains(root) {
       continue
     }
-    seen.add(root)
+    seen.insert(root)
     let work = [(root, 0)]
     while work.pop() is Some((node, index)) {
       if index == self.successors[node].length() {
@@ -62,7 +62,7 @@ fn Graph::postorder(self : Graph, nodes : Array[Int32]) -> Array[Int32] {
         work.push((node, index + 1))
         let next = self.successors[node][index]
         if allowed.contains(next) && !seen.contains(next) {
-          seen.add(next)
+          seen.insert(next)
           work.push((next, 0))
         }
       }
@@ -84,14 +84,14 @@ fn Graph::components(self : Graph, nodes : Array[Int32]) -> Array[Array[Int32]] 
     if seen.contains(root) {
       continue
     }
-    seen.add(root)
+    seen.insert(root)
     let component = []
     let work = [root]
     while work.pop() is Some(node) {
       component.push(node)
       for prev in self.predecessors[node] {
         if allowed.contains(prev) && !seen.contains(prev) {
-          seen.add(prev)
+          seen.insert(prev)
           work.push(prev)
         }
       }

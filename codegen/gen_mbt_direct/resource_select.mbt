@@ -32,7 +32,7 @@ fn Emitter::select_resources(self : Emitter) -> Emitter {
     ids.sort()
     for id in ids {
       let selected = scope.used.copy()
-      selected.add(id)
+      selected.insert(id)
       let candidate = { ..scope, used: selected, }
       let code = self.render_region(region, true, candidate)
       let next_cost = emission_cost(code)

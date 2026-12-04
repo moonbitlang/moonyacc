@@ -13,7 +13,7 @@ fn ResourcePlan::solve(
   let predecessors = effects.map(_ => Set([]))
   for source, next in successors {
     for target in next {
-      predecessors[target].add(source)
+      predecessors[target].insert(source)
     }
   }
   let pending = effects.mapi((id, _) => id)
@@ -28,7 +28,7 @@ fn ResourcePlan::solve(
       live[label] = before
       for source in predecessors[label] {
         if !queued.contains(source) {
-          queued.add(source)
+          queued.insert(source)
           pending.push(source)
         }
       }
@@ -76,7 +76,7 @@ fn ResourcePlan::written_before(
         if next != old {
           before[target] = next
           if !queued.contains(target) {
-            queued.add(target)
+            queued.insert(target)
             pending.push(target)
           }
         }

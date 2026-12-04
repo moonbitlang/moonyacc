@@ -71,7 +71,7 @@ fn StateSpecializer::jump(
         }
         let copy = self.supply.clone_block(target)
         let path = path.copy()
-        path.add(edge.target)
+        path.insert(edge.target)
         return self.body(
           {
             instructions: [

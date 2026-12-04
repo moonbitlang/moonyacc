@@ -44,11 +44,11 @@ pub fn Program::state_specializations(
         terminator: body.terminator,
       }
       if expansion.savings > 0 {
-        pass.useful.add(label)
+        pass.useful.insert(label)
         pass.savings[label] = expansion.savings
       }
     } else {
-      pass.incomplete.add(label)
+      pass.incomplete.insert(label)
     }
   }
   for original, _ in self.blocks {

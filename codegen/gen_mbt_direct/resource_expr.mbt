@@ -52,7 +52,7 @@ fn ResourceAnalyzer::expr(
   expr : @mbt_ast.Expr,
 ) -> ResourceEffect {
   if self.catalog.place(expr) is Some(id) {
-    self.direct.add(id)
+    self.direct.insert(id)
     self.access_count += 1
     return { ..ResourceEffect::empty(), reads: Set([id]), }
   }

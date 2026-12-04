@@ -14,7 +14,7 @@ MoonYacc is an LR(1) parser generator for the MoonBit programming language.
 
 ## Quick start
 
-From a checkout with a current stable MoonBit toolchain supporting `#derive` attributes (v0.10.19 or later):
+From a checkout with the MoonBit 1.0 RC toolchain or later:
 
 ```sh
 moon update

@@ -16,7 +16,7 @@ See the [inline-rule example](../tests/simple_inline_test/inline.mbty) and [para
 
 ## Running MoonYacc
 
-These instructions describe the current source tree and require a MoonBit toolchain supporting `#derive` attributes (v0.10.19 or later). From the MoonYacc checkout:
+These instructions describe the current source tree and use the MoonBit 1.0 RC toolchain or later. From the MoonYacc checkout:
 
 ```sh
 moon update

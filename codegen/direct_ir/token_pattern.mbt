@@ -35,7 +35,7 @@ pub fn Program::exhaustive_tokens(
   let seen = Set([])
   for pattern in patterns {
     for token in pattern.tokens() {
-      seen.add(token)
+      seen.insert(token)
     }
   }
   seen.length() == self.terminal_count + 1

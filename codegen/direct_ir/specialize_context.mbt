@@ -72,14 +72,14 @@ fn StateSpecializer::version(
   // A monomorphic source block already retains this fact without cloning.
   guard entry.current.length() > 1 else { original }
   if self.versions.get((original, state)) is Some(version) {
-    self.requests.get_or_init(self.owner, () => Set([])).add(version.label)
+    self.requests.get_or_init(self.owner, () => Set([])).insert(version.label)
     return version.label
   }
   let version = StateVersion::{ original, state, label: self.blocks.length(), }
   self.versions[(original, state)] = version
   self.blocks.push(self.supply.clone_block(target))
   self.pending.push(version)
-  self.requests.get_or_init(self.owner, () => Set([])).add(version.label)
+  self.requests.get_or_init(self.owner, () => Set([])).insert(version.label)
   version.label
 }
 
