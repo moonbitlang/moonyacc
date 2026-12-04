@@ -69,7 +69,7 @@ fn BlockInliner::body(
       !inline_permitted(owner, target.hint, self.cautious) {
       break
     }
-    path.add(edge.target)
+    path.insert(edge.target)
     let copy = self.supply.clone_block(target)
     instructions.push(
       Bind(copy.parameters.mapi((i, reg) => (reg, edge.arguments[i]))),

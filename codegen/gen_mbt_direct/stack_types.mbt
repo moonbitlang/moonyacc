@@ -30,7 +30,7 @@ fn StackStorage::new(
   for block in program.blocks {
     for instruction in block.all_instructions() {
       if instruction is Push({ symbol: Some(symbol), .. }, _) {
-        pushed.add(symbol)
+        pushed.insert(symbol)
       }
     }
   }

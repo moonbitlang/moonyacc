@@ -61,7 +61,7 @@ fn ControlCheck::route(
       guard self.breaks.get(id) is Some(destination) else {
         raise InvalidControl("break outside its lexical scope")
       }
-      self.used_breaks.add(id)
+      self.used_breaks.insert(id)
       self.destination(target, route, destination)
     }
     Continue(id) | Dispatch(id) => {
@@ -96,7 +96,7 @@ fn ControlCheck::scope(
 ) -> Unit raise InvalidControl {
   require(id >= 0, "invalid scope identifier")
   require(!self.scopes.contains(id), "duplicate scope identifier")
-  self.scopes.add(id)
+  self.scopes.insert(id)
 }
 
 ///|
@@ -118,7 +118,7 @@ fn ControlCheck::node(
       )
       require(self.plan.owner[label] == self.region, "Run in the wrong region")
       require(!self.blocks.contains(label), "duplicated source block")
-      self.blocks.add(label)
+      self.blocks.insert(label)
       let targets = Set(self.plan.source.blocks[label].terminator.successors())
       require(routes.length() == targets.length(), "incomplete route map")
       for target in targets {
@@ -234,7 +234,7 @@ pub fn Plan::validate(self : Plan) -> Unit raise InvalidControl {
         node >= 0 && node < count && !members.contains(node),
         "invalid partition",
       )
-      members.add(node)
+      members.insert(node)
       require(self.owner[node] == index, "inconsistent region ownership")
     }
     for offset, entry in region.entries {

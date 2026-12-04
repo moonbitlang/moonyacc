@@ -29,7 +29,7 @@ fn Graph::loop_forest(self : Graph) -> LoopForest {
           continue
         }
         guard! dom.dominates(header, node)
-        loop_.add(node)
+        loop_.insert(node)
         pending.append(self.predecessors[node])
       }
     }
@@ -125,7 +125,7 @@ fn LoopForest::units(
     }
     units.push(unit_)
     for item in unit_.nodes(self) {
-      seen.add(item)
+      seen.insert(item)
     }
   }
   units

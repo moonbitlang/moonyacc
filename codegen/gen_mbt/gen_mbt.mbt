@@ -127,8 +127,8 @@ fn codegen(
     fn add(symbol : CodegenSymbol, decision : CodegenDecision) {
       groups[decision] = groups
         .get(decision)
-        .unwrap_or(@immut/sorted_set.new())
-        .add(symbol)
+        .unwrap_or(@immut/sorted_set.empty())
+        .insert(symbol)
       match symbol {
         T(t) => sum += t.num
         NT(nt) => sum += grammar.terminals.length() + nt.num

@@ -39,7 +39,7 @@ fn PushCommuter::finish(
     Jump(edge) => {
       if self.inline_target(edge, env, path) is Some(target) {
         let path = path.copy()
-        path.add(edge.target)
+        path.insert(edge.target)
         let bindings = Bind(
           target.parameters.mapi((i, reg) => (reg, edge.arguments[i])),
         )

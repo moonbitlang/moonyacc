@@ -23,7 +23,7 @@ fn Graph::quotient(
     for node in unit_.nodes(forest) {
       for next in self.successors[node] {
         if owner.get(next) is Some(target) && (target != id || unit_ is Node(_)) {
-          targets.add(target)
+          targets.insert(target)
         }
       }
     }
@@ -44,7 +44,7 @@ fn Graph::quotient(
         self.predecessors[node].any(p => !owner.contains(p)) {
         // A complete natural loop has no incoming edge below its header.
         guard! node == unit_.entry()
-        roots.add(id)
+        roots.insert(id)
       }
     }
   }

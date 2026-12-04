@@ -200,20 +200,20 @@ pub fn Context::prelude(
       for terminal in self.grammar.terminals {
         let type_ = (self.meta.terminal_meta)(terminal.name).data_type
         if !(type_ is Constr(pkg=None, "Unit", [])) {
-          types.add(type_)
+          types.insert(type_)
         }
       }
       for _, action in self.actions {
         for (subject, _) in action.bindings {
           if subject is Data(_, type_~) &&
             !(type_ is Constr(pkg=None, "Unit", [])) {
-            types.add(type_)
+            types.insert(type_)
           }
         }
-        types.add(action.type_)
+        types.insert(action.type_)
       }
     }
-    JsonCst => types.add(named_type("Json", []))
+    JsonCst => types.insert(named_type("Json", []))
   }
   for type_ in types {
     let name = "YYObj_" + type_ident(type_)

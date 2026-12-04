@@ -171,7 +171,7 @@ fn Emitter::with_plan(
   }
   for index, region in control.regions {
     if region.members.any(label => program.blocks[label].terminator.can_stop()) {
-      self.region_errors.add(index)
+      self.region_errors.insert(index)
     }
   }
   coalesce_results(program.blocks, self.slots)

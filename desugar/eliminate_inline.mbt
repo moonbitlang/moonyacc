@@ -142,7 +142,7 @@ fn eliminate_inline_rules(
     }
 
     cont(
-      @immut/vector.new(),
+      @immut/vector.empty(),
       @immut/vector.from_array(clause.action.bindings),
       @immut/vector.from_array(clause.action.sub_actions),
       clause.action.span,

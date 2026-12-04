@@ -27,7 +27,7 @@ fn ActionPlan::new(
     for suffix = 0 {
       let name = if suffix == 0 { base } else { "\{base}_\{suffix}" }
       if !used.contains(name) && text.all(piece => !piece.contains(name)) {
-        used.add(name)
+        used.insert(name)
         return name
       }
       continue suffix + 1

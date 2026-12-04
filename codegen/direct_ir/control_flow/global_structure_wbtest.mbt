@@ -105,7 +105,7 @@ test "global joins and bounded partitions preserve larger branching cyclic graph
       let targets = Set([])
       let degree = next() % 4
       for _ in 0..<degree {
-        targets.add(next() % count)
+        targets.insert(next() % count)
       }
       let targets = targets.to_array()
       targets.sort()
