@@ -14,7 +14,7 @@
 
 ///|
 async fn println_to_stderr(msg : String) -> Unit noraise {
-  @stdio.stderr.write(msg + "\n") catch {
+  @stdio.stderr.text.write(msg + "\n") catch {
     _ => ()
   }
 }
@@ -35,7 +35,7 @@ fn[T] exit(code : Int32) -> T {
 
 ///|
 async fn write_text_file(file : String, content : String) -> Unit {
-  @fs.write_file(file, content, create_mode=CreateOrTruncate)
+  @fs.write_text(file, content, create_mode=CreateOrTruncate)
 }
 
 ///|
@@ -330,7 +330,7 @@ async fn main {
       exit(1)
     }
   }
-  let parser_spec_src = @fs.read_file(options.input_file).text() catch {
+  let parser_spec_src = @fs.read_text(options.input_file) catch {
     err => abort(Show::to_string(err))
   }
   if options.print_as_mly_without_actions {
@@ -365,7 +365,7 @@ async fn main {
   )
 
   if options.output_file == "" {
-    @stdio.stdout.write(output + "\n")
+    @stdio.stdout.text.write(output + "\n")
     if options.output_map_file is Some(file) {
       try! write_text_file(
         file,
