@@ -8,7 +8,13 @@ pub extend Associativity with Eq::{not_equal, equal}
 ///|
 #deprecated("Use comparison operators or Compare::compare instead")
 #doc(hidden)
-pub extend Nonterminal with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend Nonterminal with Compare::{
+  lt as op_lt,
+  le as op_le,
+  ge as op_ge,
+  compare,
+  gt as op_gt,
+}
 
 ///|
 #deprecated("Use == / != or Eq::equal instead")
@@ -33,7 +39,13 @@ pub extend Nullability with Eq::{not_equal, equal}
 ///|
 #deprecated("Use comparison operators or Compare::compare instead")
 #doc(hidden)
-pub extend Production with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend Production with Compare::{
+  lt as op_lt,
+  le as op_le,
+  ge as op_ge,
+  compare,
+  gt as op_gt,
+}
 
 ///|
 #deprecated("Use == / != or Eq::equal instead")
@@ -53,7 +65,13 @@ pub extend Production with Show::{to_string, output}
 ///|
 #deprecated("Use comparison operators or Compare::compare instead")
 #doc(hidden)
-pub extend Symbol with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend Symbol with Compare::{
+  lt as op_lt,
+  le as op_le,
+  ge as op_ge,
+  compare,
+  gt as op_gt,
+}
 
 ///|
 #deprecated("Use == / != or Eq::equal instead")
@@ -73,7 +91,13 @@ pub extend Symbol with Show::{to_string, output}
 ///|
 #deprecated("Use comparison operators or Compare::compare instead")
 #doc(hidden)
-pub extend Terminal with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend Terminal with Compare::{
+  lt as op_lt,
+  le as op_le,
+  ge as op_ge,
+  compare,
+  gt as op_gt,
+}
 
 ///|
 #deprecated("Use == / != or Eq::equal instead")
