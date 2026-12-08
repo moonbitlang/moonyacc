@@ -125,6 +125,8 @@ You can also write `-O 2`, `--optimization-level 2`, or `--optimization-level=2`
 
 Optimization flags do not select the direct backend and have no effect on code or table generation. O2 can take longer to generate, produce more code, or run slower than O1 on a particular workload or target. Compare the levels using your grammar, lexer, actions, and compilation target.
 
+After O2 selects its final control-flow graph, it can fuse a bounded set of regions into one MoonBit function. Each region keeps its inner control structure. A second structured tree routes between regions and carries the destination block when a region has multiple entries. The generator compares dispatch sites and emitted operations, including frame writes, and uses separate region functions when the fused candidate exceeds the budget.
+
 ## Using the generated parser
 
 Each `%start` declaration generates a public function with that name. `%start<Int> start` declares an `Int` result. The following signatures describe entry points that can reject input; a direct entry point with no reachable error path may omit `raise ParseError`.

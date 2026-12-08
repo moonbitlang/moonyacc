@@ -23,21 +23,24 @@ pub(all) enum Partitioning {
 pub fn analyze(source : @direct_ir.Program) -> Analysis {
   let graph = Graph::new(source)
   let forest = graph.loop_forest()
-  let whole = if source.blocks.is_empty() {
-    None
-  } else {
-    let builder = Structurer::{ graph, forest, next_scope: 0, }
-    let entries = graph.roots.to_array()
-    entries.sort()
-    Some(
-      builder.sequence(
-        source.blocks.mapi((i, _) => i),
-        Map([]),
-        Entries(entries),
-      ),
-    )
+  { source, graph, forest, whole: graph.structure(forest), }
+}
+
+///|
+fn Graph::structure(self : Graph, forest : LoopForest) -> Control? {
+  if self.successors.is_empty() {
+    return None
   }
-  { source, graph, forest, whole, }
+  let builder = Structurer::{ graph: self, forest, next_scope: 0, }
+  let entries = self.roots.to_array()
+  entries.sort()
+  Some(
+    builder.sequence(
+      self.successors.mapi((i, _) => i),
+      Map([]),
+      Entries(entries),
+    ),
+  )
 }
 
 ///|
@@ -154,7 +157,14 @@ fn build_plan(
       addresses[entry] = index * stride + offset
     }
   }
-  let plan = Plan::{ source, regions, owner, addresses, stride, }
+  let plan = Plan::{
+    source,
+    regions,
+    owner,
+    addresses,
+    stride,
+    region_control: None,
+  }
   plan.validate()
   plan
 }

@@ -12,20 +12,24 @@ fn Graph::new(source : @direct_ir.Program) -> Graph {
     targets.sort()
     targets
   })
+  Graph::from_successors(successors, Set(source.entries.map(e => e.block)))
+}
+
+///|
+fn Graph::from_successors(
+  successors : Array[Array[Int32]],
+  roots : Set[Int32],
+) -> Graph {
   let predecessors : Array[Array[Int32]] = successors.map(_ => [])
   for node, targets in successors {
     for target in targets {
       predecessors[target].push(node)
     }
   }
-  let graph = {
-    successors,
-    predecessors,
-    roots: Set(source.entries.map(e => e.block)),
-  }
+  let graph = { successors, predecessors, roots, }
   // Give unreachable source components private analysis roots once, before
   // computing dominance. Region planning must not invent new dominance facts.
-  let nodes = source.blocks.mapi((i, _) => i)
+  let nodes = successors.mapi((i, _) => i)
   for component in graph.components(nodes) {
     if graph.entries(component).is_empty() {
       graph.roots.insert(component[0])

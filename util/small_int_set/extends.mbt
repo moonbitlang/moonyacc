@@ -3,7 +3,13 @@
 ///|
 #deprecated("Use comparison operators or Compare::compare instead")
 #doc(hidden)
-pub extend SmallIntSet with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend SmallIntSet with Compare::{
+  lt as op_lt,
+  le as op_le,
+  ge as op_ge,
+  compare,
+  gt as op_gt,
+}
 
 ///|
 #deprecated("Use Debug::to_repr instead")

@@ -84,5 +84,5 @@ fn specialize_emitter(
       pending.push(tried[:middle].to_owned())
     }
   }
-  repair_layout(current, knowledge)
+  repair_layout(current, knowledge).select_fusion()
 }

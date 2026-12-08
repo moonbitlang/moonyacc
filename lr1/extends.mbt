@@ -18,7 +18,13 @@ pub extend Decision with Eq::{not_equal, equal}
 ///|
 #deprecated("Use comparison operators or Compare::compare instead")
 #doc(hidden)
-pub extend EncodedLR0Item with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend EncodedLR0Item with Compare::{
+  lt as op_lt,
+  le as op_le,
+  ge as op_ge,
+  compare,
+  gt as op_gt,
+}
 
 ///|
 #deprecated("Use == / != or Eq::equal instead")
@@ -48,7 +54,13 @@ pub extend EncodedLR0ItemSet with Hash::{hash, hash_combine}
 ///|
 #deprecated("Use comparison operators or Compare::compare instead")
 #doc(hidden)
-pub extend LR0Item with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend LR0Item with Compare::{
+  lt as op_lt,
+  le as op_le,
+  ge as op_ge,
+  compare,
+  gt as op_gt,
+}
 
 ///|
 #deprecated("Use == / != or Eq::equal instead")
@@ -63,7 +75,13 @@ pub extend LR0Item with Hash::{hash, hash_combine}
 ///|
 #deprecated("Use comparison operators or Compare::compare instead")
 #doc(hidden)
-pub extend LR1Item with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend LR1Item with Compare::{
+  lt as op_lt,
+  le as op_le,
+  ge as op_ge,
+  compare,
+  gt as op_gt,
+}
 
 ///|
 #deprecated("Use == / != or Eq::equal instead")
@@ -83,7 +101,13 @@ pub extend LR1ItemGroup with Show::{to_string, output}
 ///|
 #deprecated("Use comparison operators or Compare::compare instead")
 #doc(hidden)
-pub extend LR1State with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend LR1State with Compare::{
+  lt as op_lt,
+  le as op_le,
+  ge as op_ge,
+  compare,
+  gt as op_gt,
+}
 
 ///|
 #deprecated("Use == / != or Eq::equal instead")
@@ -98,7 +122,13 @@ pub extend LR1State with Hash::{hash, hash_combine}
 ///|
 #deprecated("Use comparison operators or Compare::compare instead")
 #doc(hidden)
-pub extend Lookahead with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend Lookahead with Compare::{
+  lt as op_lt,
+  le as op_le,
+  ge as op_ge,
+  compare,
+  gt as op_gt,
+}
 
 ///|
 #deprecated("Use == / != or Eq::equal instead")

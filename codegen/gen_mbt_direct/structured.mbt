@@ -1,54 +1,75 @@
 ///|
-fn scope_name(id : Int32) -> String {
-  "_yy_scope_\{id}"
+priv enum ControlLevel {
+  Blocks
+  Regions
 }
 
 ///|
-fn loop_name(id : Int32) -> String {
-  "_yy_loop_\{id}"
-}
-
-///|
-fn Emitter::control_transfer(
-  self : Emitter,
-  target : Int32,
-  transfer : @control_flow.Transfer,
-) -> Array[@mbt_ast.Stmt] {
-  match transfer {
-    Next => []
-    Break(scope) => [BreakTo(scope_name(scope), None)]
-    Continue(loop_) => [ContinueTo(loop_name(loop_), [Unit])]
-    Enter(scope) =>
-      [
-        Assign(Ident("_yy_control"), Int(target)),
-        BreakTo(scope_name(scope), None),
-      ]
-    Dispatch(loop_) =>
-      [
-        Assign(Ident("_yy_control"), Int(target)),
-        ContinueTo(loop_name(loop_), [Unit]),
-      ]
-    Exit =>
-      [
-        ..self.flush_parameters(target),
-        ..self.flush_resources(target),
-        Return(Int(self.control.address(target))),
-      ]
+fn ControlLevel::prefix(self : ControlLevel) -> String {
+  match self {
+    Blocks => "_yy"
+    Regions => "_yy_region"
   }
 }
 
 ///|
+fn ControlLevel::selector(self : ControlLevel) -> String {
+  self.prefix() + "_control"
+}
+
+///|
+fn ControlLevel::scope_name(self : ControlLevel, id : Int32) -> String {
+  "\{self.prefix()}_scope_\{id}"
+}
+
+///|
+fn ControlLevel::loop_name(self : ControlLevel, id : Int32) -> String {
+  "\{self.prefix()}_loop_\{id}"
+}
+
+///|
+fn ControlLevel::transfer(
+  self : ControlLevel,
+  target : Int32,
+  route : @control_flow.Transfer,
+) -> Array[@mbt_ast.Stmt] {
+  match route {
+    Next => []
+    Break(scope) => [BreakTo(self.scope_name(scope), None)]
+    Continue(loop_) => [ContinueTo(self.loop_name(loop_), [Unit])]
+    Enter(scope) =>
+      [
+        Assign(Ident(self.selector()), Int(target)),
+        BreakTo(self.scope_name(scope), None),
+      ]
+    Dispatch(loop_) =>
+      [
+        Assign(Ident(self.selector()), Int(target)),
+        ContinueTo(self.loop_name(loop_), [Unit]),
+      ]
+    Exit => abort("unexpected region exit in lexical transfer")
+  }
+}
+
+///|
+/// Both levels use the same lexical control constructs. Run and Select name
+/// original blocks at the inner level and logical regions at the outer level.
 fn Emitter::structured(
   self : Emitter,
   control : @control_flow.Control,
   no_comments : Bool,
+  level~ : ControlLevel = Blocks,
 ) -> @mbt_ast.Block {
   match control {
-    Run(label, routes) => self.block_body(label, routes, no_comments)
+    Run(label, routes) =>
+      match level {
+        Blocks => self.block_body(label, routes, no_comments)
+        Regions => self.fused_region(label, routes, no_comments)
+      }
     Sequence(nodes) => {
       let statements = []
       for node in nodes {
-        let code = self.structured(node, no_comments)
+        let code = self.structured(node, no_comments, level~)
         statements.append(code.statements)
         if code.result is Some(value) {
           statements.push(Eval(value))
@@ -58,41 +79,51 @@ fn Emitter::structured(
     }
     Scope(id, inner) =>
       body([
-        Eval(LabelledBlock(scope_name(id), self.structured(inner, no_comments))),
+        Eval(
+          LabelledBlock(
+            level.scope_name(id),
+            self.structured(inner, no_comments, level~),
+          ),
+        ),
       ])
     Loop(id, inner) | Dispatch(id, _, inner) =>
       body([
         LabelledLoop(
-          loop_name(id),
+          level.loop_name(id),
           // A conditionless functional loop has no implicit fallthrough.
-          // Unit is only a syntactic carrier; no PC is passed here.
           For(
             [("_yy_cycle", Unit)],
             None,
             [],
-            self.structured(inner, no_comments),
+            self.structured(inner, no_comments, level~),
           ),
         ),
       ])
     Switch(cases) => {
       let arms = cases.map(p => {
-        (@mbt_ast.Pattern::Int(p.0), self.structured(p.1, no_comments))
+        (@mbt_ast.Pattern::Int(p.0), self.structured(p.1, no_comments, level~))
       })
       arms.push((Any, value_block(call("panic", []))))
-      value_block(Match(Ident("_yy_control"), arms))
+      value_block(Match(Ident(level.selector()), arms))
     }
     Select(arms) => {
       if arms is [(target, transfer)] {
-        return body(self.control_transfer(target, transfer))
+        return body(level.transfer(target, transfer))
+      }
+      let selector : @mbt_ast.Expr = match level {
+        Regions => Binary(Divide, Ident("_entry"), Int(self.control.stride))
+        Blocks if self.region_scope is Some(_) => Ident("_yy_region_entry")
+        Blocks => Ident("_entry")
       }
       let cases = arms.map(p => {
-        (
-          @mbt_ast.Pattern::Int(self.control.address(p.0)),
-          body(self.control_transfer(p.0, p.1)),
-        )
+        let key = match level {
+          Blocks => self.control.address(p.0)
+          Regions => p.0
+        }
+        (@mbt_ast.Pattern::Int(key), body(level.transfer(p.0, p.1)))
       })
       cases.push((Any, value_block(call("panic", []))))
-      value_block(Match(Ident("_entry"), cases))
+      value_block(Match(selector, cases))
     }
   }
 }

@@ -8,3 +8,5 @@ target
 *.mbt.map.json
 *.bootstrap.mbtx
 *.bootstrap.mbtx.map.json
+
+/tests/benchmarks/
