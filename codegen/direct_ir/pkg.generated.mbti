@@ -166,6 +166,7 @@ pub(all) struct Program {
 }
 pub fn Program::checkpoint_flow(Self) -> CheckpointFlow raise InvalidProgram
 pub fn Program::commute_pushes(Self, StackKnowledge) -> Self raise InvalidProgram
+pub fn Program::commute_run_pushes(Self, StackKnowledge, positions~ : Bool) -> PreparedProgram? raise InvalidProgram
 pub fn Program::duplicate_continuations(Self, Array[Int32]) -> DuplicatedContinuations raise InvalidProgram
 pub fn Program::exhaustive_tokens(Self, Array[TokenPattern]) -> Bool
 pub fn Program::inline_blocks(Self, cautious~ : Bool) -> Self raise InvalidProgram

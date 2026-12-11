@@ -127,6 +127,8 @@ Optimization flags do not select the direct backend and have no effect on code o
 
 After O2 selects its final control-flow graph, it can fuse a bounded set of regions into one MoonBit function. Each region keeps its inner control structure. A second structured tree routes between regions and carries the destination block when a region has multiple entries. The generator compares dispatch sites and emitted operations, including frame writes, and uses separate region functions when the fused candidate exceeds the budget.
 
+For parsers that keep their state in one function, O2 can also delay a stack push across a shared LR state when a later pop cancels it. It limits the IR copied per canceled push and compares the emitted operation counts of the two layouts before choosing one.
+
 ## Using the generated parser
 
 Each `%start` declaration generates a public function with that name. `%start<Int> start` declares an `Int` result. The following signatures describe entry points that can reject input; a direct entry point with no reachable error path may omit `raise ParseError`.

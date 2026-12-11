@@ -54,6 +54,7 @@ priv struct Commuted {
   before : Body
   after : Body
   absorbed : Int32
+  crossed_run : Bool
 }
 
 ///|
@@ -83,6 +84,32 @@ fn Commuted::prepend(
 priv struct PushCommuter {
   program : Program
   supply : RegisterSupply
+  run_budget : RunBudget?
+}
+
+///|
+// Costs use the same structural IR units as state specialization. Charge
+// every copied block in the optional pass, including unsuccessful trials.
+priv struct RunBudget {
+  costs : Array[Int32]
+  mut remaining : Int32
+}
+
+///|
+const RUN_COPY_WORK = 512
+
+///|
+const RUN_COPY_DEPTH = 3
+
+///|
+const RUN_COPY_PER_CELL = 24
+
+///|
+fn RunBudget::spend(self : RunBudget, label : Int32) -> Bool {
+  let cost = self.costs[label]
+  guard cost <= self.remaining else { return false }
+  self.remaining -= cost
+  true
 }
 
 ///|
