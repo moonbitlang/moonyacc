@@ -87,6 +87,7 @@ fn specialize_emitter(
   repair_layout(current, knowledge)
   .select_fusion()
   .commute_local_pushes(knowledge)
+  .link_regions()
 }
 
 ///|

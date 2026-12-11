@@ -127,6 +127,8 @@ Optimization flags do not select the direct backend and have no effect on code o
 
 After O2 selects its final control-flow graph, it can fuse a bounded set of regions into one MoonBit function. Each region keeps its inner control structure. A second structured tree routes between regions and carries the destination block when a region has multiple entries. The generator compares dispatch sites and emitted operations, including frame writes, and uses separate region functions when the fused candidate exceeds the budget.
 
+When regions remain separate, O2 splits multiple-entry regions at their entries and shared joins. Each resulting function has a single entry, so a known transfer can call its destination directly after saving the live values. The driver resumes after at most 128 region bodies, bounding the call depth even on targets without tail-call optimization. Errors return to the driver with the original lookahead and last-shift checkpoint. This layout can increase the number of generated functions.
+
 For parsers that keep their state in one function, O2 can also delay a stack push across a shared LR state when a later pop cancels it. It limits the IR copied per canceled push and compares the emitted operation counts of the two layouts before choosing one.
 
 ## Using the generated parser

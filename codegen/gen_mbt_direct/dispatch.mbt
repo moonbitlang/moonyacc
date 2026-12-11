@@ -46,32 +46,56 @@ fn Emitter::block_body(
 }
 
 ///|
-/// Every inter-region edge returns to this driver. The number of parser calls
-/// on the host stack is independent of input length and LR-stack depth.
+// A chain executes at most this many regions before resuming in the driver.
+// The bound holds even on targets without tail calls.
+const REGION_CHAIN_LIMIT = 128
+
+///|
+const REGION_ACCEPT = -1
+
+///|
+const REGION_REJECT = -2
+
+///|
+/// Split O2 parsers return here at chain boundaries, acceptance or failure.
 fn Emitter::region_dispatch(self : Emitter) -> @mbt_ast.Stmt {
   let arms = self.control.regions.mapi((index, _) => {
+    let arg : @mbt_ast.Expr = if self.chain_regions {
+      Int(REGION_CHAIN_LIMIT)
+    } else {
+      Ident("pc")
+    }
     (
       @mbt_ast.Pattern::Int(index),
-      value_block(call("_yy_region_\{index}", [Ident("_env"), Ident("pc")])),
+      value_block(call("_yy_region_\{index}", [Ident("_env"), arg])),
     )
   })
   arms.push((Any, value_block(call("panic", []))))
+  let finish : Array[@mbt_ast.Stmt] = []
+  if self.chain_regions && !self.region_errors.is_empty() {
+    finish.push(
+      Eval(
+        If(
+          Binary(Equal, Ident("next"), Int(REGION_REJECT)),
+          body([Return(call("yy_stop", [Ident("_env")]))]),
+          None,
+        ),
+      ),
+    )
+  }
+  finish.push(Return(dot_call(self.machine("_yy_result"), "unwrap", [])))
+  let selector : @mbt_ast.Expr = if self.chain_regions {
+    Ident("pc")
+  } else {
+    Binary(Divide, Ident("pc"), Int(self.control.stride))
+  }
   For(
     [("pc", Ident("_entry"))],
     None,
     [],
     body([
-      binding(
-        "next",
-        Match(Binary(Divide, Ident("pc"), Int(self.control.stride)), arms),
-      ),
-      Eval(
-        If(
-          Binary(Less, Ident("next"), Int(0)),
-          body([Return(dot_call(self.machine("_yy_result"), "unwrap", []))]),
-          None,
-        ),
-      ),
+      binding("next", Match(selector, arms)),
+      Eval(If(Binary(Less, Ident("next"), Int(0)), body(finish), None)),
       Continue([Ident("next")]),
     ]),
   )
@@ -132,14 +156,31 @@ fn Emitter::region_item(
   region : Int32,
   no_comments : Bool,
 ) -> @mbt_ast.Item {
+  let arg = if self.chain_regions { "_remaining" } else { "_entry" }
+  let code = self.region_body(region, no_comments)
+  let code = if self.chain_regions {
+    guard! self.control.stride == 1
+    // Yield before loading (and clearing) any live-ins. A single-entry
+    // region can resume from its number alone.
+    let bounce : @mbt_ast.Stmt = Eval(
+      If(
+        Binary(Equal, Ident("_remaining"), Int(0)),
+        body([Return(Int(region))]),
+        None,
+      ),
+    )
+    { ..code, statements: [bounce, ..code.statements], }
+  } else {
+    code
+  }
   @mbt_ast.item(
     Function(
       @mbt_ast.function(
         "_yy_region_\{region}",
-        [typed("_env", type_("YYContext")), typed("_entry", type_("Int"))],
-        self.region_body(region, no_comments),
+        [typed("_env", type_("YYContext")), typed(arg, type_("Int"))],
+        code,
         result=type_("Int"),
-        effect=if self.region_errors.contains(region) {
+        effect=if !self.chain_regions && self.region_errors.contains(region) {
           Raises(type_("ParseError"))
         } else {
           Default
