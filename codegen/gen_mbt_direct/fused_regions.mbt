@@ -58,7 +58,16 @@ fn Emitter::exit_region(self : Emitter, target : Int32) -> Array[@mbt_ast.Stmt] 
     return [
       ..self.flush_parameters(target),
       ..self.flush_resources(target),
-      Return(Int(address)),
+      Return(
+        if self.chain_regions {
+          call("_yy_region_\{address}", [
+            Ident("_env"),
+            Binary(Subtract, Ident("_remaining"), Int(1)),
+          ])
+        } else {
+          Int(address)
+        },
+      ),
     ]
   }
   let dest = self.control.owner[target]

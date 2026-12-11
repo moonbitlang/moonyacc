@@ -10,9 +10,18 @@ fn PushCommuter::inline_target(
   }
   let target = self.program.blocks[edge.target]
   match target.hint {
-    NoHint => return None
+    NoHint =>
+      if self.run_budget is None ||
+        !(target.origin is Run(_)) ||
+        env.pushes.is_empty() ||
+        path.length() > RUN_COPY_DEPTH {
+        return None
+      }
     IfCells(count) if count > 0 && env.pushes.is_empty() => return None
     _ => ()
+  }
+  if self.run_budget is Some(budget) && !budget.spend(edge.target) {
+    return None
   }
   let copy = self.supply.clone_block(target)
   if target.hint is IfKnownState {
@@ -43,14 +52,29 @@ fn PushCommuter::finish(
         let bindings = Bind(
           target.parameters.mapi((i, reg) => (reg, edge.arguments[i])),
         )
-        return self.body(
+        let trial = target.hint is NoHint
+        let result = self.body(
           {
             instructions: [bindings, ..target.instructions],
             terminator: target.terminator,
           },
-          env,
+          if trial {
+            env.copy()
+          } else {
+            env
+          },
           path,
         )
+        if !trial {
+          return result
+        }
+        // A shared run must eliminate a push which was live at this edge.
+        // Charge its entire retained body, including copies in token arms.
+        if result.absorbed > 0 &&
+          specialization_cost(result.after) <=
+          RUN_COPY_PER_CELL * result.absorbed {
+          return { ..result, crossed_run: true, }
+        }
       }
       {
         before,
@@ -59,6 +83,7 @@ fn PushCommuter::finish(
           terminator: term.map_values(v => env.value(v)),
         },
         absorbed: 0,
+        crossed_run: false,
       }
     }
     CaseState(value, arms) => {
@@ -87,6 +112,7 @@ fn PushCommuter::finish(
           terminator: term.map_values(v => env.value(v)),
         },
         absorbed: 0,
+        crossed_run: false,
       }
     }
     CaseToken(arms, fallback) => self.token_cases(arms, fallback, env, path)
@@ -98,6 +124,7 @@ fn PushCommuter::finish(
           terminator: term.map_values(v => env.value(v)),
         },
         absorbed: 0,
+        crossed_run: false,
       }
   }
 }
@@ -136,6 +163,8 @@ fn PushCommuter::token_cases(
       ),
     },
     absorbed,
+    crossed_run: self.run_budget is Some(_) &&
+    (default_.crossed_run || branches.any(b => b.crossed_run)),
   }
 }
 
@@ -146,9 +175,26 @@ pub fn Program::commute_pushes(
   self : Program,
   knowledge : StackKnowledge,
 ) -> Program raise InvalidProgram {
-  let pass = PushCommuter::{ program: self, supply: RegisterSupply::new(self), }
+  self.commute(knowledge, None).unwrap_or(self)
+}
+
+///|
+fn Program::commute(
+  self : Program,
+  knowledge : StackKnowledge,
+  run_budget : RunBudget?,
+) -> Program? raise InvalidProgram {
+  let pass = PushCommuter::{
+    program: self,
+    supply: RegisterSupply::new(self),
+    run_budget,
+  }
   let incoming = self.stack_flow(knowledge).entries
+  let mut changed = false
   let blocks = self.blocks.mapi((label, block) => {
+    if run_budget is Some(budget) && budget.remaining == 0 {
+      return block
+    }
     let state = match incoming[label] {
       Some(entry) if entry.current.length() == 1 => entry.current.iter().next()
       _ => None
@@ -163,6 +209,10 @@ pub fn Program::commute_pushes(
       env,
       Set([label]),
     )
+    if run_budget is Some(_) && !result.crossed_run {
+      return block
+    }
+    changed = true
     require(
       result.absorbed == 0,
       "unbalanced push commutation at block \{label}",
@@ -183,7 +233,33 @@ pub fn Program::commute_pushes(
     )
     after
   })
+  if run_budget is Some(_) && !changed {
+    return None
+  }
   let program = Program::{ ..self, blocks, }.compact()
   program.validate()
-  program
+  Some(program)
+}
+
+///|
+/// Try cross-run push commutation on a cleaned CFG. The emitter compares
+/// the resulting layout against the already selected O2 parser.
+pub fn Program::commute_run_pushes(
+  self : Program,
+  knowledge : StackKnowledge,
+  positions~ : Bool,
+) -> PreparedProgram? raise InvalidProgram {
+  let budget : RunBudget = {
+    costs: self.blocks.map(block_specialization_size),
+    remaining: RUN_COPY_WORK,
+  }
+  guard self.commute(knowledge, Some(budget)) is Some(program) else {
+    return None
+  }
+  let program = program
+    .prune_control(knowledge)
+    .prune_registers(knowledge, positions~)
+    .inline_blocks(cautious=false)
+    .discard_unobserved_snapshots()
+  Some(program.prepare_emission(knowledge, positions~))
 }

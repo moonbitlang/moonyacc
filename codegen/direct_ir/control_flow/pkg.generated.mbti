@@ -53,6 +53,7 @@ pub struct Plan {
 pub fn Plan::address(Self, Int32) -> Int32
 pub fn Plan::continuation_candidates(Self) -> Array[Int32]
 pub fn Plan::fuse_regions(Self) -> Self raise InvalidControl
+pub fn Plan::split_entries(Self) -> Self raise InvalidControl
 pub fn Plan::transfer_cost(Self) -> TransferCost
 pub fn Plan::transfers(Self, Int32) -> Map[Int32, Transfer]
 pub fn Plan::validate(Self) -> Unit raise InvalidControl

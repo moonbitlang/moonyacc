@@ -49,6 +49,50 @@ test "two exits to the same region retain different block entries" {
 }
 
 ///|
+test "single-entry cuts preserve all three-node graphs and exported destinations" {
+  for bits in 0..<512 {
+    let edges = Array::makei(3, from => {
+      [0, 1, 2].filter(to => (bits & (1 << (from * 3 + to))) != 0)
+    })
+    for roots in [[0], [0, 1, 2]] {
+      let original = grouped_test_plan(edges, roots, [[0], [1, 2]])
+      let cut = original.split_entries()
+      cut.validate()
+      assert_eq(cut.stride, 1)
+      for id, region in cut.regions {
+        guard! region.entries is [entry]
+        assert_eq(cut.address(entry), id)
+        for node in region.members {
+          assert_eq(original.owner[node], original.owner[entry])
+          for target in edges[node] {
+            if cut.owner[target] != id {
+              assert_true(cut.transfers(node)[target] is Exit)
+              assert_eq(cut.regions[cut.address(target)].entries, [target])
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+///|
+test "a shared join becomes an entry and retains its dominated loop and tail" {
+  let original = grouped_test_plan(
+    [[1, 2], [3], [3], [4, 5], [3], [6], []],
+    [0],
+    [[0], [1, 2, 3, 4, 5, 6]],
+  )
+  let cut = original.split_entries()
+  assert_eq(cut.regions.length(), 4)
+  assert_eq(cut.regions[cut.address(3)].members, [3, 4, 5, 6])
+  assert_true(cut.transfers(1)[3] is Exit)
+  assert_true(cut.transfers(2)[3] is Exit)
+  assert_true(cut.transfers(4)[3] is Continue(_))
+  assert_eq(cut.split_entries().addresses, cut.addresses)
+}
+
+///|
 test "a region cycle has no unvalidated escape from the outer tree" {
   let source = graph_program([[1, 2], [2, 3], [1, 3], []], [0])
   let fused = analyze(source).isolate().fuse_regions()

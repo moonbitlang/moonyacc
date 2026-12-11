@@ -84,5 +84,43 @@ fn specialize_emitter(
       pending.push(tried[:middle].to_owned())
     }
   }
-  repair_layout(current, knowledge).select_fusion()
+  repair_layout(current, knowledge)
+  .select_fusion()
+  .commute_local_pushes(knowledge)
+  .link_regions()
+}
+
+///|
+// Keep a local-state parser local. A bounded trial after the final O2
+// selection avoids repeating the search for every state-specialization batch.
+fn Emitter::commute_local_pushes(
+  self : Emitter,
+  knowledge : @direct_ir.StackKnowledge,
+) -> Emitter {
+  guard !self.uses_context() && self.has_stack else { return self }
+  let trial = self.program.commute_run_pushes(
+    knowledge,
+    positions=self.support.tracks_positions(),
+  ) catch {
+    @direct_ir.InvalidProgram(_) => return self
+  }
+  guard trial is Some(prepared) else { return self }
+  let candidate = Emitter::new(
+    prepared,
+    self.meta,
+    self.support,
+    self.input_mode,
+    optimize_resources=self.optimize_resources,
+    locality=self.locality,
+  )
+  let candidate = repair_layout(candidate, knowledge, max_trials=2).select_fusion()
+  guard !candidate.uses_context() else { return self }
+  let size = self.structured_cost()
+  // Count the actual emitted code, including entry selectors and diagnostics.
+  let allowance = Int32::min(size / 4, 128)
+  if candidate.structured_cost() - size <= allowance {
+    candidate
+  } else {
+    self
+  }
 }

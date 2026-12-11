@@ -1,7 +1,11 @@
 ///|
 fn commute_test(block : Block) -> Block raise InvalidProgram {
   let program = fixture([block])
-  let pass = PushCommuter::{ program, supply: RegisterSupply::new(program), }
+  let pass = PushCommuter::{
+    program,
+    supply: RegisterSupply::new(program),
+    run_budget: None,
+  }
   let result = pass.body(
     { instructions: block.instructions, terminator: block.terminator, },
     { pushes: [], aliases: Map([]), prefix_state: None, },
@@ -157,4 +161,60 @@ test "only unobserved pushes vanish before failure" {
   assert_true(
     commute_test(captured).instructions is [Push(_), SaveErrorSnapshot([])],
   )
+}
+
+///|
+test "crossing a run requires a bounded copy that cancels an incoming push" {
+  let (grammar, knowledge) = specialization_fixture()
+  let cell : Cell = { symbol: Some(1), fields: [State], }
+  let base = check_block([], [], [])
+  let caller = {
+    ..base,
+    instructions: [Push(cell, [State(1)]), SaveErrorSnapshot([])],
+    terminator: Jump(edge(1)),
+  }
+  let exit = { ..base, lookahead: Present, terminator: Stop, }
+  fn source(prefix : Array[Instruction], arm : Array[Instruction]) -> Program {
+    let run = {
+      ..base,
+      origin: Run(1),
+      instructions: [..prefix, EnsureLookahead],
+      terminator: CaseToken(
+        [
+          (
+            Tokens([Terminal(1)]),
+            { instructions: arm, terminator: Jump(edge(2)), },
+          ),
+        ],
+        Body::jump(edge(2)),
+      ),
+    }
+    { ..grammar, blocks: [caller, run, exit], }
+  }
+  let pop = [Instruction::Pop(cell, [None])]
+  let small = source([], pop)
+  let ordinary = small.commute_pushes(knowledge)
+  assert_true(
+    ordinary.blocks[0].instructions is [Push(_), SaveErrorSnapshot([])],
+  )
+  guard small.commute_run_pushes(knowledge, positions=false) is Some(trial) else {
+    fail("missed the cross-run push/pop")
+  }
+  assert_true(
+    trial.program.blocks[0].instructions.contains(SaveErrorSnapshot([State(1)])),
+  )
+  assert_false(trial.program.blocks[0].instructions.any(i => i is Push(_)))
+  assert_true(
+    source([], []).commute_run_pushes(knowledge, positions=false) is None,
+  )
+  let costly = source(
+    Array::make(RUN_COPY_PER_CELL, SaveErrorSnapshot([])),
+    pop,
+  )
+  assert_true(costly.commute_run_pushes(knowledge, positions=false) is None)
+  let exhausted : RunBudget = {
+    costs: small.blocks.map(block_specialization_size),
+    remaining: 0,
+  }
+  assert_true(small.commute(knowledge, Some(exhausted)) is None)
 }
