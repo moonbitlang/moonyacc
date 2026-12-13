@@ -116,13 +116,27 @@ fn Emitter::terminator(
             self.machine("_yy_result"),
             call("Some", [call("YYAccept_\{entry}", [self.value(value)])]),
           ),
-          Return(Int(-1)),
+          Return(Int(REGION_ACCEPT)),
         ])
       } else {
         body([Return(call("YYAccept_\{entry}", [self.value(value)]))])
       }
     Stop =>
-      if self.uses_context() {
+      if self.chain_regions {
+        // The driver reports the error after unwinding the direct calls.
+        // Publish the same frame fields as an immediate call to yy_stop.
+        let statements = match self.resources {
+          Some(plan) =>
+            plan.save(
+              self.resource_locals,
+              self.resource_written,
+              plan.helpers["yy_stop"].observed(),
+            )
+          None => []
+        }
+        statements.push(Return(Int(REGION_REJECT)))
+        body(statements)
+      } else if self.uses_context() {
         body([Return(self.resource_call("yy_stop"))])
       } else {
         self.stop_body()

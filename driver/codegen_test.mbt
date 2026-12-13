@@ -100,3 +100,32 @@ test "default O1 and reserved O0 preserve the same output" {
     }
   }
 }
+
+///|
+test "split direct O2 regions call known destinations with a bounded chain" {
+  let names = Array::makei(70, i => "entry\{i}")
+  let rules = names.mapi((i, name) => "\{name}: A EOF { \{i} };")
+  let grammar = "%token A EOF\n%start<Int> " +
+    names.join(" ") +
+    "\n%%\n" +
+    rules.join("\n")
+  fn generate(level : @codegen.OptimizationLevel) {
+    @driver.compile(
+      grammar,
+      filename="regions.mbty",
+      generator=@gen_mbt_direct.new(optimization_level=level),
+      no_comments=true,
+    )
+  }
+  let o2 = generate(O2)
+  let regions = o2.split("fn _yy_region_").count() - 1
+  assert_true(regions > 1)
+  assert_eq(o2.split("if _remaining == 0").count() - 1, regions)
+  assert_true(o2.contains("return _yy_region_"))
+  assert_true(o2.contains("_env, _remaining - 1"))
+  assert_true(o2.contains("return yy_stop(_env)"))
+  let o1 = generate(O1)
+  assert_true(o1.contains("fn _yy_region_"))
+  assert_false(o1.contains("_remaining"))
+  assert_false(o1.contains("return _yy_region_"))
+}

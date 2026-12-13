@@ -20,6 +20,8 @@ priv struct Emitter {
   resource_regions : Array[RegionalResources]
   // Present while rendering an inner region in a fused function.
   region_scope : RegionScope?
+  // Enable direct calls only after partitioning and frame placement are final.
+  chain_regions : Bool
   has_stack : Bool
   diagnostics : Bool
   journal : Bool
@@ -154,6 +156,7 @@ fn Emitter::with_plan(
     resource_entry_writes: Map([]),
     resource_regions: [],
     region_scope: None,
+    chain_regions: false,
     has_stack,
     cache_state: has_stack && reads_state,
     diagnostics,
@@ -170,18 +173,26 @@ fn Emitter::with_plan(
     stack: StackStorage::new(program, demand, meta.position_data_type),
     maxima: [],
     local_slots: Set([]),
-    region_errors: Set([]),
+    region_errors: error_regions(control),
   }
   for block in program.blocks {
     self.allocate_parameters(block.parameters)
   }
-  for index, region in control.regions {
-    if region.members.any(label => program.blocks[label].terminator.can_stop()) {
-      self.region_errors.insert(index)
-    }
-  }
   coalesce_results(program.blocks, self.slots)
   self
+}
+
+///|
+fn error_regions(control : @control_flow.Plan) -> Set[Int32] {
+  let errors = Set([])
+  for index, region in control.regions {
+    if region.members.any(label => {
+        control.source.blocks[label].terminator.can_stop()
+      }) {
+      errors.insert(index)
+    }
+  }
+  errors
 }
 
 ///|

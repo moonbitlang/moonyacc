@@ -41,3 +41,25 @@ fn Emitter::choose_partitions(
   }
   current
 }
+
+///|
+/// Only the final split O2 layout uses direct calls. Block liveness, slots
+/// and stack proofs still describe the same program. Recompute the facts
+/// that depend on the cut before emitting any calls between regions.
+fn Emitter::link_regions(self : Emitter) -> Emitter {
+  guard self.uses_context() else { return self }
+  let split = if self.control.stride == 1 {
+    self
+  } else {
+    let control = self.control.split_entries() catch {
+      InvalidControl(message) => abort(message)
+    }
+    Emitter::{
+      ..self,
+      control,
+      region_errors: error_regions(control),
+      resource_regions: [],
+    }.select_resources()
+  }
+  { ..split, chain_regions: true, }
+}

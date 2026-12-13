@@ -24,7 +24,7 @@ fn Emitter::stop_item(self : Emitter) -> @mbt_ast.Item {
         "yy_stop",
         [typed("_env", type_("YYContext"))],
         self.stop_body(),
-        result=type_("Int"),
+        result=type_(if self.chain_regions { "YYResult" } else { "Int" }),
         effect=Raises(type_("ParseError")),
       ),
     ),
