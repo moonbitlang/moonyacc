@@ -22,7 +22,7 @@ fn Plan::region_graph(self : Plan) -> Graph {
 }
 
 ///|
-fn Graph::check_region_control(
+fn Graph::check_whole_control(
   self : Graph,
   control : Control,
 ) -> Unit raise InvalidControl {
@@ -30,7 +30,7 @@ fn Graph::check_region_control(
     control,
     Set(self.successors.mapi((id, _) => id)),
     self.roots.to_array(),
-    region => self.successors[region],
+    node => self.successors[node],
     Set([]),
   )
 }
@@ -45,7 +45,7 @@ pub fn Plan::fuse_regions(self : Plan) -> Plan raise InvalidControl {
   }
   let graph = self.region_graph()
   let control = graph.structure(graph.loop_forest()).unwrap()
-  graph.check_region_control(control)
+  graph.check_whole_control(control)
   { ..self, region_control: Some(control), }
 }
 

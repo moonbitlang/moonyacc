@@ -129,3 +129,42 @@ test "split direct O2 regions call known destinations with a bounded chain" {
   assert_false(o1.contains("_remaining"))
   assert_false(o1.contains("return _yy_region_"))
 }
+
+///|
+test "only direct O2 combines reductions across expression levels" {
+  // Several enclosing contexts share the same precedence ladder. The
+  // innermost operator determines how far a chain is allowed to reduce.
+  let levels = Array::makei(4, i => {
+    let next = i + 1
+    "e\{i} -> Int: e\{next} { $1 + $startpos($1) }" +
+    " | e\{i} OP\{i} e\{next} { $1 + $3 + $endpos($3) };"
+  })
+  fn generate(n : Int32, level : @codegen.OptimizationLevel) {
+    let tokens = Array::makei(n, i => "L\{i} R\{i}")
+    let groups = Array::makei(n, i => " | L\{i} e0 R\{i} { $2 + $endpos($3) }")
+    let grammar = [
+      "%position<Int>",
+      "%token<Int> N",
+      "%token OP0 OP1 OP2 OP3 POST EOF " + tokens.join(" "),
+      "%start<Int> start",
+      "%%",
+      "start: e0 EOF { $1 };",
+      ..levels,
+      "e4 -> Int: N { $1 } | e4 POST { $1 }" + groups.join("") + ";",
+    ].join("\n")
+    @driver.compile(
+      grammar,
+      filename="chains.mbty",
+      generator=@gen_mbt_direct.new(optimization_level=level),
+      no_comments=true,
+    )
+  }
+  let single = generate(2, O2)
+  assert_false(single.contains("fn _yy_region_"))
+  assert_true(single.contains("let _yy_chain_state"))
+  assert_true(single.contains("let _yy_chain_token"))
+  let split = generate(23, O2)
+  assert_true(split.contains("fn _yy_region_"))
+  assert_true(split.contains("let _yy_chain_state"))
+  assert_false(generate(2, O1).contains("_yy_chain_"))
+}

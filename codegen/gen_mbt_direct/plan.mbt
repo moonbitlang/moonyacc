@@ -22,6 +22,7 @@ priv struct Emitter {
   region_scope : RegionScope?
   // Enable direct calls only after partitioning and frame placement are final.
   chain_regions : Bool
+  reductions : Map[Int32, @direct_ir.ReductionChain]
   has_stack : Bool
   diagnostics : Bool
   journal : Bool
@@ -157,6 +158,7 @@ fn Emitter::with_plan(
     resource_regions: [],
     region_scope: None,
     chain_regions: false,
+    reductions: Map([]),
     has_stack,
     cache_state: has_stack && reads_state,
     diagnostics,
