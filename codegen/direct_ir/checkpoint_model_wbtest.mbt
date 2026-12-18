@@ -1,6 +1,7 @@
 ///|
-/// Concrete reference machine, including overwritten cells that have already
-/// been popped. Its snapshot is checked against an independent saved array.
+/// Eager reference journal for the IR proofs. Check the bound against the
+/// full checkpoint depth, even when this model has saved a longer suffix
+/// than the emitted single-slot journal.
 priv struct JournalModel {
   values : Array[Int32]
   undo : Array[Int32]
@@ -126,7 +127,7 @@ test "liveness and repeated-save elimination preserve every bounded observable h
       }
       fact = fact.step(instruction, preserve=points[i + 1])
       if fact.upper is Some(bound) {
-        assert_true(actual.prefix - actual.depth <= bound)
+        assert_true(actual.checkpoint - actual.depth <= bound)
       }
       if fact.valid {
         assert_eq(actual.snapshot(), actual.expected)
@@ -225,7 +226,7 @@ test "journal-free pushes preserve checkpoints across every bounded stack histor
       reference.values[:reference.depth],
     )
     if fact.upper is Some(bound) {
-      assert_true(optimized.prefix - optimized.depth <= bound)
+      assert_true(optimized.checkpoint - optimized.depth <= bound)
     }
     if remaining == 0 {
       return

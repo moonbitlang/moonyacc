@@ -53,8 +53,7 @@ test "checkpoint facts join branches, cross loops, and ignore virtual suffix dep
   assert_eq(flow.entry(0).upper, Some(0))
   assert_eq(flow.entry(1).upper, Some(0))
   assert_false(flow.entry(2).no_overlap())
-  // This join now includes an unprotected write to a dead snapshot. Unlike a
-  // protected push, it does not clamp saved_prefix to the current depth.
+  // This join includes an unprotected write to a dead snapshot.
   assert_eq(flow.entry(3).upper, None)
   assert_false(flow.entry(3).valid)
   assert_false(flow.entry(4).no_overlap())
@@ -72,6 +71,45 @@ test "checkpoint facts join branches, cross loops, and ignore virtual suffix dep
   ])
   assert_false(safe.checkpoint_flow().requires_journal(safe))
   assert_true(safe.checkpoint_flow().has_unprotected_push(safe))
+}
+
+///|
+test "a protected overwrite cannot authorize a second write below the checkpoint" {
+  let push = checkpoint_push()
+  let pop = checkpoint_pop()
+  let base = check_block([], [], [])
+  let source = fixture([
+    {
+      ..base,
+      lookahead: Empty,
+      instructions: [
+        LoadLookahead,
+        push,
+        push,
+        SaveErrorSnapshot([]),
+        pop,
+        pop,
+        push,
+      ],
+      terminator: Jump(edge(1)),
+    },
+    { ..base, lookahead: Present, instructions: [push], terminator: Stop, },
+  ])
+  let flow = source.checkpoint_flow()
+  let after_first = flow.entry(1)
+  assert_true(after_first.valid)
+  assert_true(after_first.needs_journal(preserve=true))
+  assert_false(after_first.needs_journal(preserve=false))
+  let entries = flow.entries.copy()
+  entries[1] = Some({ ..after_first, upper: Some(-1), })
+  assert_true(
+    try {
+      CheckpointFlow::{ ..flow, entries, }.validate(source)
+      false
+    } catch {
+      InvalidProgram(_) => true
+    },
+  )
 }
 
 ///|

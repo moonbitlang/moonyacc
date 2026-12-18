@@ -1,8 +1,7 @@
 ///|
-/// An upper bound on saved_prefix - depth in the diagnostic state stack.
-/// While valid, saved_prefix is the checkpoint prefix still held in the values
-/// buffer; the remainder is held in the journal. The numeric bound also applies
-/// after a dead snapshot has lost its validity guarantee.
+/// An upper bound on checkpoint - depth in the diagnostic state stack.
+/// Saving a displaced slot protects its old value but does not move the
+/// checkpoint. The bound holds even when the snapshot is dead.
 /// A finite bound is nonpositive and proves that the next push needs no copy.
 /// None means unknown, not the numeric value zero.
 pub struct CheckpointFact {
@@ -60,10 +59,11 @@ fn CheckpointFact::join(
 
 ///|
 /// The state-stack ABI materializes one integer state per surviving IR
-/// Push/Pop, independently of semantic lanes. A protected push gives
-/// d' = min(d, 0) - 1; an unprotected push gives d' = d - 1. Pop gives d' = d + 1.
-/// Positive bounds are deliberately forgotten; this pass does not yet prove
-/// fixed-size journal spans. Snapshot suffixes are virtual and add no depth.
+/// Push/Pop, independently of semantic lanes. Push decreases the difference
+/// by one and Pop increases it by one. Forget positive bounds until a fresh
+/// checkpoint. A protected push may have saved only the slot it overwrote,
+/// so the next push can still overwrite a different live checkpoint slot.
+/// Virtual snapshot suffixes add no physical depth.
 pub fn CheckpointFact::step(
   self : CheckpointFact,
   instruction : Instruction,
@@ -80,7 +80,6 @@ pub fn CheckpointFact::step(
           // allowing analysis arithmetic to wrap around.
           Some(-2147483648) => Some(-2147483648)
           Some(bound) => Some(bound - 1)
-          None if preserve => Some(-1)
           None => None
         },
       }

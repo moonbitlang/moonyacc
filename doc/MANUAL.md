@@ -111,6 +111,8 @@ The direct backend preserves declared semantic types in action parameters, retur
 
 Direct parser control flow uses branches, loops, and labelled transfers. Parts that require dynamic dispatch retain it, and large parsers can be split into regions driven by an outer loop. Parser control flow does not rely on MoonBit tail-call optimization. Expected-token diagnostics use separate tables and checkpoints.
 
+When reductions overwrite states from the last shift, the direct parser saves the first displaced state and its index in the stack record. Repeated writes to that slot reuse the saved value. A write to a second distinct checkpoint slot triggers a copy of the affected suffix into a reusable undo buffer.
+
 ### Optimization levels
 
 These levels configure the direct backend's code generator. They are independent of MoonBit's debug/release compilation modes.
