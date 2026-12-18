@@ -33,6 +33,7 @@ fn Emitter::parser_items(
     items.push(self.entry_item(index, entry))
   }
   if self.journal {
+    items.push(state_extend_undo_item())
     items.push(state_push_item(journal=true))
   }
   let has_plain_push = if self.diagnostics {

@@ -127,6 +127,7 @@ priv struct YYStateStack {
   mut depth : Int
   mut checkpoint : Int
   mut saved_prefix : Int
+  mut saved_state : Int
   undo : Array[Int]
 }
 
@@ -138,7 +139,8 @@ fn yy_parse(
   let mut cursor = 0
   ignore(initial_pos.unwrap_or_else(() => tokens[0].1))
   let stack : YYStateStack = YYStateStack::{
-    values: [initial_state], depth: 1, checkpoint: 1, saved_prefix: 1, undo: []
+    values: [initial_state], depth: 1, checkpoint: 1, saved_prefix: 1,
+    saved_state: 0, undo: []
   }
   let mut state : Int = initial_state
   let mut error_depth : Int = 0
@@ -375,13 +377,39 @@ pub fn start(tokens : Array[(Token, Unit, Unit)], initial_pos? : Unit) -> Unit r
 }
 
 ///|
-fn yy_stack_push(stack : YYStateStack, state : Int) -> Unit {
-  while stack.saved_prefix > stack.depth {
+#inline(never)
+fn yy_stack_extend_undo(stack : YYStateStack) -> Unit {
+  let first = stack.saved_prefix
+  let limit = Int::min(stack.depth, first)
+  if stack.saved_state >= 0 {
+    stack.saved_prefix = stack.checkpoint
+  }
+  while stack.saved_prefix > limit {
     stack.saved_prefix -= 1
-    if stack.checkpoint - stack.saved_prefix - 1 == stack.undo.length() {
-      stack.undo.push(stack.values[stack.saved_prefix])
+    let prior = if stack.saved_prefix == first {
+      stack.saved_state
     } else {
-      stack.undo[stack.checkpoint - stack.saved_prefix - 1] = stack.values[stack.saved_prefix]
+      stack.values[stack.saved_prefix]
+    }
+    if stack.checkpoint - stack.saved_prefix - 1 == stack.undo.length() {
+      stack.undo.push(prior)
+    } else {
+      stack.undo[stack.checkpoint - stack.saved_prefix - 1] = prior
+    }
+  }
+  stack.saved_state = -1
+}
+
+///|
+fn yy_stack_push(stack : YYStateStack, state : Int) -> Unit {
+  if stack.depth < stack.checkpoint && stack.depth != stack.saved_prefix {
+    if stack.saved_prefix == stack.checkpoint {
+      stack.saved_prefix = stack.depth
+      stack.saved_state = stack.values[stack.depth]
+    } else {
+      if stack.depth < stack.saved_prefix || stack.saved_state >= 0 {
+        yy_stack_extend_undo(stack)
+      }
     }
   }
   if stack.depth == stack.values.length() {
@@ -413,10 +441,14 @@ fn yy_stack_snapshot(stack : YYStateStack) -> @list.List[Int] {
   let mut states : @list.List[Int] = @list.List([])
   for i = 0; i < stack.checkpoint; i = i + 1 {
     states = @list.cons(
-      if i < stack.saved_prefix {
-        stack.values[i]
-      } else {
+      if i >= stack.saved_prefix && stack.saved_state == -1 {
         stack.undo[stack.checkpoint - i - 1]
+      } else {
+        if i == stack.saved_prefix {
+          stack.saved_state
+        } else {
+          stack.values[i]
+        }
       }, states
     )
   }

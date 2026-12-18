@@ -115,7 +115,11 @@ fn Emitter::stack_storage(
       initial.push(("checkpoint", Int(1)))
     }
     if self.journal {
-      initial.append([("saved_prefix", Int(1)), ("undo", Array([]))])
+      initial.append([
+        ("saved_prefix", Int(1)),
+        ("saved_state", Int(0)),
+        ("undo", Array([])),
+      ])
     }
     [
       (

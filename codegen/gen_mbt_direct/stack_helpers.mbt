@@ -1,6 +1,6 @@
 ///|
-/// Diagnostics observe the last shift, not the current reduction stack. A
-/// checkpoint journal saves overwritten integer states once per checkpoint.
+/// Diagnostics observe the stack at the last shift. Keep the first displaced
+/// state inline and materialize a suffix only on a second distinct overwrite.
 /// Both buffers are bounded by the maximum materialized LR depth. Semantic
 /// arrays are independent and are never retained by diagnostic snapshots.
 fn state_stack_item(
@@ -22,6 +22,7 @@ fn state_stack_item(
   if journal {
     fields.append([
       { name: "saved_prefix", type_: type_("Int"), mutable: true, },
+      { name: "saved_state", type_: type_("Int"), mutable: true, },
       {
         name: "undo",
         type_: @mbt_common.named_type("Array", [type_("Int")]),
@@ -50,11 +51,110 @@ fn state_write(
 }
 
 ///|
-fn state_push_item(journal~ : Bool) -> @mbt_ast.Item {
+// saved_prefix == checkpoint means empty, regardless of stale storage.
+// Otherwise saved_prefix is the first overwritten index and saved_state holds
+// its original LR state, or the entire suffix is in undo. LR states are
+// nonnegative, so the latter case can use a sentinel without a separate tag.
+const DENSE_JOURNAL = -1
+
+///|
+fn checkpoint_value(
+  index : @mbt_ast.Expr,
+  first : @mbt_ast.Expr,
+) -> @mbt_ast.Expr {
+  If(
+    Binary(Equal, index, first),
+    value_block(stack_field("saved_state")),
+    Some(value_block(Index(stack_field("values"), index))),
+  )
+}
+
+///|
+fn undo_index(index : @mbt_ast.Expr) -> @mbt_ast.Expr {
+  Binary(Subtract, Binary(Subtract, stack_field("checkpoint"), index), Int(1))
+}
+
+///|
+// On promotion copy down to the lower of the two indices, substituting the
+// saved state for the first overwrite. When extending an existing suffix,
+// the loop starts below first and reads only untouched values.
+fn state_extend_undo_item() -> @mbt_ast.Item {
+  let prefix = stack_field("saved_prefix")
+  let saved = stack_field("saved_state")
+  @mbt_ast.item(
+    Function(
+      @mbt_ast.function(
+        "yy_stack_extend_undo",
+        [typed("stack", type_("YYStateStack"))],
+        body([
+          binding("first", prefix),
+          binding(
+            "limit",
+            call("Int::min", [stack_field("depth"), Ident("first")]),
+          ),
+          Eval(
+            If(
+              Binary(GreaterEqual, saved, Int(0)),
+              body([Assign(prefix, stack_field("checkpoint"))]),
+              None,
+            ),
+          ),
+          While(
+            Binary(Greater, prefix, Ident("limit")),
+            body([
+              Augment(prefix, Subtract, Int(1)),
+              binding("prior", checkpoint_value(prefix, Ident("first"))),
+              array_stack_write(
+                stack_field("undo"),
+                undo_index(prefix),
+                Ident("prior"),
+              ),
+            ]),
+          ),
+          Assign(saved, Int(DENSE_JOURNAL)),
+        ]),
+        result=type_("Unit"),
+      ),
+    ),
+    attributes=[{ name: "inline", arguments: [Positional(Ident("never"))], }],
+  )
+}
+
+///|
+fn preserve_checkpoint_slot() -> @mbt_ast.Stmt {
   let depth = stack_field("depth")
-  let saved_prefix = stack_field("saved_prefix")
-  let values = stack_field("values")
-  let undo = stack_field("undo")
+  let prefix = stack_field("saved_prefix")
+  let checkpoint = stack_field("checkpoint")
+  let saved = stack_field("saved_state")
+  let extend_undo : @mbt_ast.Expr = If(
+    Binary(Or, Binary(Less, depth, prefix), Binary(GreaterEqual, saved, Int(0))),
+    value_block(call("yy_stack_extend_undo", [Ident("stack")])),
+    None,
+  )
+  Eval(
+    If(
+      Binary(
+        And,
+        Binary(Less, depth, checkpoint),
+        Binary(NotEqual, depth, prefix),
+      ),
+      value_block(
+        If(
+          Binary(Equal, prefix, checkpoint),
+          body([
+            Assign(prefix, depth),
+            Assign(saved, Index(stack_field("values"), depth)),
+          ]),
+          Some(value_block(extend_undo)),
+        ),
+      ),
+      None,
+    ),
+  )
+}
+
+///|
+fn state_push_item(journal~ : Bool) -> @mbt_ast.Item {
   @mbt_ast.item(
     Function(
       @mbt_ast.function(
@@ -66,30 +166,8 @@ fn state_push_item(journal~ : Bool) -> @mbt_ast.Item {
         [typed("stack", type_("YYStateStack")), typed("state", type_("Int"))],
         body(
           [
-            // Preserve the checkpoint's entire overwritten suffix, including cells
-            // popped without a subsequent push. Subsequent writes only extend it.
             ..if journal {
-              [
-                @mbt_ast.Stmt::While(
-                  Binary(Greater, saved_prefix, depth),
-                  body([
-                    Augment(saved_prefix, Subtract, Int(1)),
-                    array_stack_write(
-                      undo,
-                      Binary(
-                        Subtract,
-                        Binary(
-                          Subtract,
-                          stack_field("checkpoint"),
-                          saved_prefix,
-                        ),
-                        Int(1),
-                      ),
-                      Index(values, saved_prefix),
-                    ),
-                  ]),
-                ),
-              ]
+              [preserve_checkpoint_slot()]
             } else {
               []
             },
@@ -137,21 +215,15 @@ fn state_snapshot_item(journal~ : Bool) -> @mbt_ast.Item {
   let value = if !journal {
     @mbt_ast.Expr::Index(stack_field("values"), i)
   } else {
+    let prefix = stack_field("saved_prefix")
     @mbt_ast.Expr::If(
-      Binary(Less, i, stack_field("saved_prefix")),
-      value_block(Index(stack_field("values"), i)),
-      Some(
-        value_block(
-          Index(
-            stack_field("undo"),
-            Binary(
-              Subtract,
-              Binary(Subtract, stack_field("checkpoint"), i),
-              Int(1),
-            ),
-          ),
-        ),
+      Binary(
+        And,
+        Binary(GreaterEqual, i, prefix),
+        Binary(Equal, stack_field("saved_state"), Int(DENSE_JOURNAL)),
       ),
+      value_block(Index(stack_field("undo"), undo_index(i))),
+      Some(value_block(checkpoint_value(i, prefix))),
     )
   }
   @mbt_ast.item(
