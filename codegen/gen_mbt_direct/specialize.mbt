@@ -88,6 +88,7 @@ fn specialize_emitter(
   .select_fusion()
   .commute_local_pushes(knowledge)
   .link_regions()
+  .select_reductions()
 }
 
 ///|

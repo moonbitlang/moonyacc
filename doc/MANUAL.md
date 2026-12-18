@@ -121,7 +121,7 @@ These levels configure the direct backend's code generator. They are independent
 | --- | --- |
 | `-O0` | Currently uses the same pipeline as O1. It does not provide an unoptimized direct backend. |
 | `-O1` | Default for direct. Performs checked stack/value transformations, token and lookahead analysis, control-flow cleanup, and checkpoint optimization. |
-| `-O2` | Adds bounded predecessor-state specialization and runtime-resource optimization, with generated-code and layout costs considered during selection. |
+| `-O2` | Adds bounded predecessor-state specialization, reduction chain fusion, and runtime-resource optimization, with generated-code and layout costs considered during selection. |
 
 You can also write `-O 2`, `--optimization-level 2`, or `--optimization-level=2`. If the option occurs more than once, the last level is used. Invalid levels are rejected.
 
@@ -130,6 +130,8 @@ Optimization flags do not select the direct backend and have no effect on code o
 After O2 selects its final control-flow graph, it can fuse a bounded set of regions into one MoonBit function. Each region keeps its inner control structure. A second structured tree routes between regions and carries the destination block when a region has multiple entries. The generator compares dispatch sites and emitted operations, including frame writes, and uses separate region functions when the fused candidate exceeds the budget.
 
 When regions remain separate, O2 splits multiple-entry regions at their entries and shared joins. Each resulting function has a single entry, so a known transfer can call its destination directly after saving the live values. The driver resumes after at most 128 region bodies, bounding the call depth even on targets without tail-call optimization. Errors return to the driver with the original lookahead and last-shift checkpoint. This layout can increase the number of generated functions.
+
+O2 can combine consecutive reductions that inspect the same stack-top state and cached lookahead. For example, several expression precedence levels can reduce in sequence until the next operator requires a different decision. The generated code tests the state and token once, runs the applicable semantic actions in order, and passes their results and positions to the continuation. Inputs that miss the first guard follow the original path. Chains stop before stack changes, lexer reads, and diagnostic checkpoints. The generator limits the extra code in both single-function and split parsers.
 
 For parsers that keep their state in one function, O2 can also delay a stack push across a shared LR state when a later pop cancels it. It limits the IR copied per canceled push and compares the emitted operation counts of the two layouts before choosing one.
 
