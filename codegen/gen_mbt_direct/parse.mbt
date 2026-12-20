@@ -95,10 +95,7 @@ fn Emitter::parse_item(self : Emitter, no_comments : Bool) -> @mbt_ast.Item {
     statements.push(self.region_dispatch())
   } else {
     statements.append(self.local_storage())
-    let code = match self.control.region_control {
-      Some(tree) => self.fused_body(tree, no_comments)
-      None => self.region_body(0, no_comments)
-    }
+    let code = self.local_body(no_comments)
     statements.append(code.statements)
     if code.result is Some(value) {
       statements.push(Eval(value))

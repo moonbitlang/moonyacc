@@ -42,7 +42,12 @@ fn Emitter::block_body(
   statements.append(code)
   let finish = scoped.terminator(block.terminator, routes, checkpoint)
   statements.append(finish.statements)
-  { statements, result: finish.result, }
+  let original = @mbt_ast.Block::{ statements, result: finish.result, }
+  if !self.chain_regions && self.reductions.get(label) is Some(chain) {
+    self.reduction_shortcut(self, label, chain, lexical=(routes, original))
+  } else {
+    original
+  }
 }
 
 ///|
@@ -139,6 +144,13 @@ fn Emitter::render_region(
     }
   } else {
     self
+  }
+  if self.chain_regions {
+    let head = self.control.regions[region].entries[0]
+    if self.reductions.get(head) is Some(chain) {
+      let shortcut = self.reduction_shortcut(scoped, head, chain)
+      statements.append(shortcut.statements)
+    }
   }
   if control.uses_dispatch() {
     statements.push(

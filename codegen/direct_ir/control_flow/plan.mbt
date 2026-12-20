@@ -44,6 +44,38 @@ fn Graph::structure(self : Graph, forest : LoopForest) -> Control? {
 }
 
 ///|
+/// A local shortcut needs a lexical route to each side exit. Structure the
+/// original edges and additional destinations together, then independently
+/// resolve all fallthroughs, breaks and loop transfers on the augmented CFG.
+pub fn Plan::reduction_control(
+  self : Plan,
+  chains : Map[Int32, @direct_ir.ReductionChain],
+) -> Control raise InvalidControl {
+  let graph = Graph::new(self.source)
+  let successors = graph.successors.copy()
+  for head, chain in chains {
+    require(head >= 0 && head < successors.length(), "invalid reduction head")
+    let targets = Set(successors[head])
+    for exit in chain.exits {
+      let target = exit.edge.target
+      require(
+        target >= 0 && target < successors.length(),
+        "invalid reduction exit",
+      )
+      targets.insert(target)
+    }
+    successors[head] = targets.to_array()
+    successors[head].sort()
+  }
+  let augmented = Graph::from_successors(successors, graph.roots)
+  guard augmented.structure(augmented.loop_forest()) is Some(control) else {
+    raise InvalidControl("empty reduction graph")
+  }
+  augmented.check_whole_control(control)
+  control
+}
+
+///|
 pub fn Analysis::plan(
   self : Analysis,
   costs~ : Array[Int32],

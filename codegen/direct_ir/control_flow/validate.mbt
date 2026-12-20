@@ -293,6 +293,6 @@ pub fn Plan::validate(self : Plan) -> Unit raise InvalidControl {
     require(exported.contains(entry.block), "parser entry is not exported")
   }
   if self.region_control is Some(control) {
-    self.region_graph().check_region_control(control)
+    self.region_graph().check_whole_control(control)
   }
 }
