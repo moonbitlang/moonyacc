@@ -55,7 +55,7 @@ fn StackFlowPass::instruction(
   match instruction {
     EnsureLookahead => {
       if machine.empty_token {
-        machine.tokens = self.universe.copy()
+        machine.tokens = self.universe
       }
       machine.empty_token = false
     }
@@ -65,7 +65,7 @@ fn StackFlowPass::instruction(
         "unconditional lexer read overwrites lookahead",
       )
       machine.empty_token = false
-      machine.tokens = self.universe.copy()
+      machine.tokens = self.universe
     }
     ConsumeLookahead => {
       require(
@@ -218,6 +218,8 @@ fn StackFlowPass::finish(
     Jump(edge) => jump(edge, machine)
     CaseToken(arms, fallback) => {
       require(!machine.empty_token, "token case without a cached token")
+      // Only the fallback accumulator is destructive. The machine may
+      // still point at the universe shared by every lookahead read.
       let remaining = machine.tokens.copy()
       for (pattern, body) in arms {
         let tokens = pattern.tokens()

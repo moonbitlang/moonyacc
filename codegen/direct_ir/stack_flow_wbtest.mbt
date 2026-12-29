@@ -26,6 +26,52 @@ fn stack_flow_fixture(
 }
 
 ///|
+test "stack fact joins preserve the input sets and their order" {
+  let states = Set([3, 1])
+  let incoming = Set([1, 2])
+  assert_eq(join_fact_sets(states, incoming).to_array(), [3, 1, 2])
+  assert_eq(intersect_states(states, incoming).to_array(), [1])
+  assert_eq(join_fact_sets(states, Set([1])).to_array(), [3, 1])
+  assert_eq(intersect_states(states, Set([1, 3])).to_array(), [3, 1])
+  assert_eq(states.to_array(), [3, 1])
+  assert_eq(incoming.to_array(), [1, 2])
+}
+
+///|
+test "stack branches can reload the full token universe after refinement" {
+  let (program, knowledge) = stack_flow_fixture([], Unreachable)
+  let pass = StackFlowPass::new(program, knowledge)
+  let entry = program.stack_flow(knowledge).entries[0].unwrap()
+  let machine = entry.machine(program.blocks[0])
+  pass.instruction(LoadLookahead, machine)
+  let logical : Cell = { symbol: Some(1), fields: [State], }
+  let state = check_reg(0, State)
+  let stop = Body::jump({ target: 0, arguments: [], })
+  let shift = {
+    ..stop,
+    instructions: [
+      ConsumeLookahead,
+      Push(logical, [State(1)]),
+      Peek(0, logical, [Some(state)]),
+      EnsureLookahead,
+    ],
+  }
+  let exits = []
+  pass.finish(CaseToken([(Tokens([Terminal(1)]), shift)], stop), machine, (
+    _,
+    branch,
+  ) => exits.push(branch))
+  let universe = Set([EndOfInput, Terminal(1), Terminal(2)])
+  assert_eq(exits.length(), 2)
+  assert_true(exits[0].tokens == universe && exits[0].current == Set([1]))
+  assert_true(exits[0].registers.contains(state.id))
+  assert_true(exits[1].tokens == Set([EndOfInput, Terminal(2)]))
+  assert_true(exits[1].word.is_empty() && exits[1].registers.is_empty())
+  assert_true(machine.tokens == universe && machine.current == Set([0]))
+  assert_true(entry.tokens.is_empty())
+}
+
+///|
 test "stack proof rejects wrong symbols transitions selectors and returns" {
   let state = check_reg(0, State)
   let logical : Cell = { symbol: Some(1), fields: [State], }

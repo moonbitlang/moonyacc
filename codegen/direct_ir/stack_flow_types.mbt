@@ -24,6 +24,8 @@ pub(all) struct StackFlow {
 }
 
 ///|
+// The machine mutates its word and register map. Sets inside facts are
+// shared snapshots: transitions replace them, never modify them in place.
 priv struct StackMachineFact {
   mut word : Array[StackCellFact]
   exact : Bool
@@ -34,15 +36,25 @@ priv struct StackMachineFact {
 }
 
 ///|
-fn union_states(left : Set[Int32], right : Set[Int32]) -> Set[Int32] {
-  let result = left.copy()
-  ignore(extend_states(result, right))
-  result
+// Preserve insertion order at joins, including when the right side adds
+// no information. The same rule applies to predecessor and token sets.
+fn[K : Eq] join_fact_sets(left : Set[K], right : Set[K]) -> Set[K] {
+  if left.is_empty() {
+    right
+  } else if physical_equal(left, right) || right.is_subset(left) {
+    left
+  } else {
+    left.union(right)
+  }
 }
 
 ///|
 fn intersect_states(left : Set[Int32], right : Set[Int32]) -> Set[Int32] {
-  Set::from_iter(left.iter().filter(x => right.contains(x)))
+  if physical_equal(left, right) || left.is_subset(right) {
+    left
+  } else {
+    left.intersection(right)
+  }
 }
 
 ///|
@@ -62,7 +74,7 @@ fn join_words(
     let b = right[right.length() - count + i]
     {
       symbol: a.symbol,
-      predecessors: union_states(a.predecessors, b.predecessors),
+      predecessors: join_fact_sets(a.predecessors, b.predecessors),
     }
   })
 }
@@ -83,7 +95,7 @@ fn StateValueFact::join(
   other : StateValueFact,
 ) -> StateValueFact {
   {
-    states: union_states(self.states, other.states),
+    states: join_fact_sets(self.states, other.states),
     depth: if self.depth == other.depth {
       self.depth
     } else {
@@ -104,10 +116,10 @@ fn StackEntryFact::join(
     other.exact &&
     word.length() == self.word.length() &&
     word.length() == other.word.length(),
-    current: union_states(self.current, other.current),
+    current: join_fact_sets(self.current, other.current),
     parameters: self.parameters.mapi((i, p) => p.join(other.parameters[i])),
     empty_token: self.empty_token || other.empty_token,
-    tokens: Set::from_iter(self.tokens.iter().concat(other.tokens.iter())),
+    tokens: join_fact_sets(self.tokens, other.tokens),
   }
 }
 
@@ -129,13 +141,7 @@ fn StackEntryFact::same(self : StackEntryFact, other : StackEntryFact) -> Bool {
 
 ///|
 fn StackMachineFact::copy(self : StackMachineFact) -> StackMachineFact {
-  {
-    ..self,
-    word: self.word.copy(),
-    current: self.current.copy(),
-    registers: self.registers.copy(),
-    tokens: self.tokens.copy(),
-  }
+  { ..self, word: self.word.copy(), registers: self.registers.copy(), }
 }
 
 ///|
@@ -206,10 +212,10 @@ fn StackEntryFact::machine(
   let machine = StackMachineFact::{
     word: self.word.copy(),
     exact: self.exact,
-    current: self.current.copy(),
+    current: self.current,
     registers: Map([]),
     empty_token: self.empty_token,
-    tokens: self.tokens.copy(),
+    tokens: self.tokens,
   }
   for i, parameter in block.parameters {
     if parameter.type_ is State {
