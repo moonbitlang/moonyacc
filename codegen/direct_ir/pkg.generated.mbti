@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbitlang/yacc/codegen/direct_ir"
 
 import {
@@ -238,9 +238,7 @@ pub(all) struct StackKnowledge {
   entry_origins : Array[@set.Set[Int32]]
 }
 
-pub struct StateSpecializations {
-  // private fields
-}
+type StateSpecializations
 pub fn StateSpecializations::apply(Self, Array[Int32], StackKnowledge) -> Program raise InvalidProgram
 pub fn StateSpecializations::candidates(Self) -> Array[Int32]
 pub fn StateSpecializations::prepare(Self, Array[Int32], StackKnowledge, positions~ : Bool) -> PreparedProgram raise InvalidProgram

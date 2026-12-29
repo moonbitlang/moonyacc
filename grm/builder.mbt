@@ -16,10 +16,10 @@
 pub type BuilderSymbol = String
 
 ///|
-pub struct BuilderContext {
-  priv _set_prec : (BuilderSymbol, Associativity, Int32) -> Unit
-  priv _add_production : (BuilderSymbol, Array[BuilderSymbol]) -> Int32
-  priv _set_start : (BuilderSymbol) -> Unit
+struct BuilderContext {
+  _set_prec : (BuilderSymbol, Associativity, Int32) -> Unit
+  _add_production : (BuilderSymbol, Array[BuilderSymbol]) -> Int32
+  _set_start : (BuilderSymbol) -> Unit
 }
 
 ///|
