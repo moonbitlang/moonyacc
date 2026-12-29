@@ -5,13 +5,7 @@ fn resource_fixture() -> ResourceAnalyzer {
     { name: "ready", type_: type_("Bool"), mutable: true, },
     { name: "token", type_: Option(type_("Token")), mutable: true, },
   ])
-  {
-    catalog,
-    helpers: Map([]),
-    direct: Set([]),
-    access_count: 0,
-    supported: true,
-  }
+  { catalog, helpers: Map([]), usage: ResourceUsage::new(), supported: true, }
 }
 
 ///|
@@ -105,7 +99,7 @@ test "resource sets stay independent across a fork, self-loop and join" {
     analyzer.catalog,
     Map([]),
     effects,
-    effects.map(e => resource_union(e.reads, e.writes)),
+    effects.map(_ => ResourceUsage::new()),
     [[1, 2], [1, 3], [3], [4], []],
   )
   assert_true(
@@ -159,7 +153,7 @@ test "incremental liveness agrees with full iteration on every three-block graph
       analyzer.catalog,
       Map([]),
       effects,
-      effects.map(e => resource_union(e.reads, e.writes)),
+      effects.map(_ => ResourceUsage::new()),
       successors,
     )
     assert_true(plan.live == expected)
@@ -186,7 +180,7 @@ test "resource liveness joins loops and rejects a missing edge dependency" {
     analyzer.catalog,
     Map([]),
     effects,
-    effects.map(_ => Set([0, 1])),
+    effects.map(_ => ResourceUsage::new()),
     [[1], [2, 3], [1], []],
   )
   assert_true(plan.live[0] == Set([1]))

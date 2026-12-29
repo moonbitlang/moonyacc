@@ -55,7 +55,9 @@ fn Emitter::regional_resources(
       incoming.union_in_place(plan.live[entry])
     }
     for label in self.control.regions[region].members {
-      used.union_in_place(plan.accesses[label])
+      for id, _ in plan.usage[label].fields {
+        used.insert(id)
+      }
       written.union_in_place(plan.effects[label].writes)
     }
   }
@@ -63,17 +65,16 @@ fn Emitter::regional_resources(
 }
 
 ///|
-fn Emitter::resource_declarations(
-  self : Emitter,
+fn ResourcePlan::declarations(
+  self : ResourcePlan,
   scope : RegionalResources,
 ) -> Array[@mbt_ast.Stmt] {
-  guard self.resources is Some(plan) else { return [] }
   let ids = scope.used.to_array()
   ids.sort()
   ids.map(id => {
-    let field = plan.catalog.fields[id]
+    let field = self.catalog.fields[id]
     let initial = if scope.incoming.contains(id) {
-      plan.catalog.stored(id)
+      self.catalog.stored(id)
     } else if field.type_ is Constr(pkg=None, "Bool", []) {
       @mbt_ast.Expr::Bool(false)
     } else {

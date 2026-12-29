@@ -29,8 +29,7 @@ fn ResourceAnalyzer::statement(
     }
     Assign(dest, value) =>
       if self.catalog.place(dest) is Some(id) {
-        self.direct.insert(id)
-        self.access_count += 1
+        self.usage.record(id)
         self.expr(value).then(ResourceEffect::write(id))
       } else {
         self.expr(dest).then(self.expr(value))
@@ -38,7 +37,8 @@ fn ResourceAnalyzer::statement(
     Augment(dest, _, value) => {
       let effect = self.expr(dest).then(self.expr(value))
       if self.catalog.place(dest) is Some(id) {
-        self.access_count += 1
+        // expr(dest) has already recorded the field and its read.
+        self.usage.fields[id].accesses += 1
         effect.then(ResourceEffect::write(id))
       } else {
         effect

@@ -25,7 +25,7 @@ fn ResourcePlan::solve(
   catalog : ResourceCatalog,
   helpers : Map[String, ResourceEffect],
   effects : Array[ResourceEffect],
-  accesses : Array[Set[Int32]],
+  usage : Array[ResourceUsage],
   successors : Array[Array[Int32]],
 ) -> ResourcePlan {
   // Each block owns its live set. A resource first becomes live at a
@@ -65,7 +65,7 @@ fn ResourcePlan::solve(
     }
     added.clear()
   }
-  let plan = { catalog, helpers, effects, accesses, successors, live, }
+  let plan = { catalog, helpers, effects, usage, successors, live, }
   guard! plan.valid()
   plan
 }
@@ -145,8 +145,7 @@ fn Emitter::analyze_resources(self : Emitter) -> ResourcePlan? {
   let analyzer = ResourceAnalyzer::{
     catalog,
     helpers: Map([]),
-    direct: Set([]),
-    access_count: 0,
+    usage: ResourceUsage::new(),
     supported: true,
   }
   // These bodies and the final emitted helpers have the same lowering owner.
@@ -163,14 +162,13 @@ fn Emitter::analyze_resources(self : Emitter) -> ResourcePlan? {
     let effect = analyzer.block(function.body)
     analyzer.helpers[function.name] = { ..effect, exits: false, }
   }
-  let accesses = []
+  let usage = []
   let effects = self.program.blocks.mapi((label, _) => {
-    analyzer.direct.clear()
-    let effect = analyzer.block(
-      self.block_body(label, self.control.transfers(label), true),
-    )
-    accesses.push(analyzer.direct.copy())
-    effect
+    let block = ResourceUsage::new()
+    usage.push(block)
+    analyzer.usage = block
+    let probe = { ..self, resource_jumps: Some(block.jumps), }
+    analyzer.block(probe.block_body(label, self.control.transfers(label), true))
   })
   if !analyzer.supported {
     return None
@@ -180,7 +178,7 @@ fn Emitter::analyze_resources(self : Emitter) -> ResourcePlan? {
       catalog,
       analyzer.helpers,
       effects,
-      accesses,
+      usage,
       self.program.blocks.map(block => block.terminator.successors()),
     ),
   )

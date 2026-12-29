@@ -168,11 +168,39 @@ fn ResourceEffect::observed(self : ResourceEffect) -> Set[Int32] {
 }
 
 ///|
+// A compound assignment to a field emits one field expression but
+// performs two frame accesses (read and write).
+priv struct FieldUse {
+  mut nodes : Int32
+  mut accesses : Int32
+}
+
+///|
+// Collected once per lowered block, before promotion or partitioning.
+// Repeated calls and jumps are distinct sites in the emitted code.
+priv struct ResourceUsage {
+  fields : Map[Int32, FieldUse]
+  calls : Array[ResourceEffect]
+  jumps : Array[Int32]
+}
+
+///|
+fn ResourceUsage::new() -> ResourceUsage {
+  { fields: Map([]), calls: [], jumps: [], }
+}
+
+///|
+fn ResourceUsage::record(self : ResourceUsage, id : Int32) -> Unit {
+  let field = self.fields.get_or_init(id, () => { nodes: 0, accesses: 0, })
+  field.nodes += 1
+  field.accesses += 1
+}
+
+///|
 priv struct ResourceAnalyzer {
   catalog : ResourceCatalog
   helpers : Map[String, ResourceEffect]
-  direct : Set[Int32]
-  mut access_count : Int32
+  mut usage : ResourceUsage
   mut supported : Bool
 }
 
@@ -181,7 +209,7 @@ priv struct ResourcePlan {
   catalog : ResourceCatalog
   helpers : Map[String, ResourceEffect]
   effects : Array[ResourceEffect]
-  accesses : Array[Set[Int32]]
+  usage : Array[ResourceUsage]
   successors : Array[Array[Int32]]
   live : Array[Set[Int32]]
 }
