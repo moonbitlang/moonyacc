@@ -24,6 +24,9 @@ fn Emitter::select_resources(self : Emitter) -> Emitter {
   guard self.resources is Some(plan) && self.uses_context() else { return self }
   let scopes = self.control.regions.mapi((region, _) => {
     let available = self.regional_resources(region)
+    if available.used.is_empty() {
+      return available
+    }
     let mut scope = { ..available, used: Set([]), }
     let original = self.render_region(region, true, scope)
     let mut cost = emission_cost(original)

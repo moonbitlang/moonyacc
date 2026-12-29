@@ -1,4 +1,24 @@
 ///|
+// Live sets are replaced, never mutated. Only a join with multiple
+// successors needs its own accumulator.
+fn resource_live_out(
+  targets : Array[Int32],
+  live : Array[Set[Int32]],
+) -> Set[Int32] {
+  match targets {
+    [] => no_resources
+    [target] => live[target]
+    _ => {
+      let after = Set([])
+      for target in targets {
+        after.union_in_place(live[target])
+      }
+      after
+    }
+  }
+}
+
+///|
 // Menhir's NeededRegisters solves demand before choosing function interfaces.
 // Here the same CFG equations apply to scalar frame fields in target lowering;
 // logical registers and stack invariants retain their existing analyses.
@@ -9,7 +29,7 @@ fn ResourcePlan::solve(
   accesses : Array[Set[Int32]],
   successors : Array[Array[Int32]],
 ) -> ResourcePlan {
-  let live = effects.map(_ => Set([]))
+  let live = Array::make(effects.length(), no_resources)
   let predecessors = effects.map(_ => Set([]))
   for source, next in successors {
     for target in next {
@@ -20,9 +40,7 @@ fn ResourcePlan::solve(
   let queued = Set(pending)
   while pending.pop() is Some(label) {
     queued.remove(label)
-    let after = successors[label].fold(init=Set([]), (set, target) => {
-      resource_union(set, live[target])
-    })
+    let after = resource_live_out(successors[label], live)
     let before = effects[label].before(after)
     if before != live[label] {
       live[label] = before
@@ -44,9 +62,7 @@ fn ResourcePlan::solve(
 fn ResourcePlan::valid(self : ResourcePlan) -> Bool {
   self.effects
   .mapi((label, effect) => {
-    let after = self.successors[label].fold(init=Set([]), (set, target) => {
-      resource_union(set, self.live[target])
-    })
+    let after = resource_live_out(self.successors[label], self.live)
     effect.before(after) == self.live[label]
   })
   .all(ok => ok)
@@ -62,6 +78,7 @@ fn ResourcePlan::written_before(
   members : Array[Int32],
 ) -> Map[Int32, Set[Int32]] {
   let before : Map[Int32, Set[Int32]] = Map([])
+  // Each label owns a distinct, monotonically growing may-write set.
   for label in members {
     before[label] = Set([])
   }
@@ -69,16 +86,16 @@ fn ResourcePlan::written_before(
   let queued = Set(members)
   while pending.pop() is Some(label) {
     queued.remove(label)
-    let after = resource_union(before[label], self.effects[label].writes)
+    let incoming = before[label]
+    let writes = self.effects[label].writes
     for target in self.successors[label] {
-      if before.get(target) is Some(old) {
-        let next = resource_union(old, after)
-        if next != old {
-          before[target] = next
-          if !queued.contains(target) {
-            queued.insert(target)
-            pending.push(target)
-          }
+      if before.get(target) is Some(next) {
+        let size = next.length()
+        next.union_in_place(incoming)
+        next.union_in_place(writes)
+        if next.length() != size && !queued.contains(target) {
+          queued.insert(target)
+          pending.push(target)
         }
       }
     }
@@ -96,11 +113,11 @@ fn ResourcePlan::valid_writes(
   let region = Set(members)
   for label in members {
     guard before.get(label) is Some(incoming) else { return false }
-    let after = resource_union(incoming, self.effects[label].writes)
     for target in self.successors[label] {
       if region.contains(target) {
         guard before.get(target) is Some(next) else { return false }
-        if after.iter().any(id => !next.contains(id)) {
+        if !incoming.is_subset(next) ||
+          !self.effects[label].writes.is_subset(next) {
           return false
         }
       }
