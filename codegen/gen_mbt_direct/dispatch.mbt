@@ -138,8 +138,10 @@ fn Emitter::render_region(
       resource_locals: resources.used,
       resource_written: resources.written,
       resource_entry_writes: match self.resources {
-        Some(plan) => plan.written_before(self.control.regions[region].members)
-        None => Map([])
+        // With no promoted locals, helpers and exits already see every write.
+        Some(plan) if !resources.used.is_empty() =>
+          plan.written_before(self.control.regions[region].members)
+        _ => Map([])
       },
     }
   } else {

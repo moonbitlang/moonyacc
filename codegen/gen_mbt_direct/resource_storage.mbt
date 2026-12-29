@@ -20,12 +20,8 @@ fn Emitter::stored_context(
   guard self.resources is Some(plan) else { return fields }
   let homes = Set([])
   for _, effect in plan.helpers {
-    for id in effect.reads {
-      homes.insert(id)
-    }
-    for id in effect.writes {
-      homes.insert(id)
-    }
+    homes.union_in_place(effect.reads)
+    homes.union_in_place(effect.writes)
   }
   for region in 0..<self.control.regions.length() {
     let scope = self.regional_resources(region)
@@ -56,17 +52,11 @@ fn Emitter::regional_resources(
   let written = Set([])
   if self.resources is Some(plan) {
     for entry in self.control.regions[region].entries {
-      for id in plan.live[entry] {
-        incoming.insert(id)
-      }
+      incoming.union_in_place(plan.live[entry])
     }
     for label in self.control.regions[region].members {
-      for id in plan.accesses[label] {
-        used.insert(id)
-      }
-      for id in plan.effects[label].writes {
-        written.insert(id)
-      }
+      used.union_in_place(plan.accesses[label])
+      written.union_in_place(plan.effects[label].writes)
     }
   }
   { used, incoming, written, }
@@ -104,6 +94,9 @@ fn ResourcePlan::save(
   written : Set[Int32],
   observed : Set[Int32],
 ) -> Array[@mbt_ast.Stmt] {
+  if locals.is_empty() || written.is_empty() || observed.is_empty() {
+    return []
+  }
   let ids = locals.to_array()
   ids.sort()
   ids.filter_map(id => {

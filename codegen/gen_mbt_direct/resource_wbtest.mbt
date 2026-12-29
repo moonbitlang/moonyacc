@@ -67,6 +67,66 @@ test "a labelled join does not turn a conditional write into a definite kill" {
 }
 
 ///|
+test "empty paths preserve conditional writes and early exits" {
+  let store = ResourceEffect::write(0)
+  let exit = { ..no_resource_effect, exits: true, }
+  for
+    effect in [
+      store.choice(no_resource_effect),
+      no_resource_effect.choice(store),
+      exit.then(store),
+    ] {
+    assert_true(effect.kills.is_empty())
+    assert_true(effect.observed() == Set([0]))
+  }
+  assert_true(exit.then(store).exits)
+  assert_true(store.then(exit).kills == Set([0]))
+  assert_true(store.then(no_resource_effect).observed().is_empty())
+  assert_true(no_resource_effect.then(store).observed().is_empty())
+  // The two arms overwrite different sets. Only their common write kills.
+  let either = store.then(ResourceEffect::write(1)).choice(store)
+  assert_true(either.kills == Set([0]))
+  assert_true(either.observed() == Set([1]))
+  assert_true(store.writes == Set([0]))
+  assert_true(no_resource_effect.is_empty())
+}
+
+///|
+test "resource sets stay independent across a fork, self-loop and join" {
+  let analyzer = resource_fixture()
+  let effects = [
+    no_resource_effect,
+    ResourceEffect::write(0),
+    ResourceEffect::write(1),
+    analyzer.expr(analyzer.catalog.stored(0)),
+    analyzer.expr(analyzer.catalog.stored(1)),
+  ]
+  let plan = ResourcePlan::solve(
+    analyzer.catalog,
+    Map([]),
+    effects,
+    effects.map(e => resource_union(e.reads, e.writes)),
+    [[1, 2], [1, 3], [3], [4], []],
+  )
+  assert_true(
+    plan.live == [Set([0, 1]), Set([1]), Set([0]), Set([0, 1]), Set([1])],
+  )
+  let before = plan.written_before([0, 1, 2, 3, 4])
+  assert_true(before[0].is_empty())
+  assert_true(before[1] == Set([0]))
+  assert_true(before[2].is_empty())
+  assert_true(before[3] == Set([0, 1]))
+  assert_true(before[4] == Set([0, 1]))
+  // Cutting the loop and join into separate regions starts fresh.
+  let cut = plan.written_before([2, 3, 4])
+  assert_true(cut[3] == Set([1]))
+  assert_true(before[3] == Set([0, 1]))
+  assert_true(effects[1].writes == Set([0]))
+  assert_true(effects[2].writes == Set([1]))
+  assert_true(no_resources.is_empty())
+}
+
+///|
 test "resource liveness joins loops and rejects a missing edge dependency" {
   let analyzer = resource_fixture()
   let counter = analyzer.catalog.stored(0)

@@ -50,18 +50,53 @@ priv struct ResourceEffect {
 }
 
 ///|
+// Effect sets are read-only once published. This lets empty effects,
+// unchanged unions and single writes share their sets. Only fresh
+// accumulators may be updated in place.
+let no_resources : Set[Int32] = Set([])
+
+///|
+let no_resource_effect : ResourceEffect = {
+  reads: no_resources,
+  kills: no_resources,
+  writes: no_resources,
+  exits: false,
+}
+
+///|
 fn resource_union(a : Set[Int32], b : Set[Int32]) -> Set[Int32] {
-  Set::from_iter(a.iter().concat(b.iter()))
+  if a.is_empty() {
+    b
+  } else if b.is_subset(a) {
+    a
+  } else {
+    a.union(b)
+  }
 }
 
 ///|
-fn resource_difference(a : Set[Int32], b : Set[Int32]) -> Set[Int32] {
-  Set::from_iter(a.iter().filter(id => !b.contains(id)))
+fn ResourceEffect::write(id : Int32) -> ResourceEffect {
+  let written = Set([id])
+  { ..no_resource_effect, kills: written, writes: written, }
 }
 
 ///|
-fn ResourceEffect::empty() -> ResourceEffect {
-  { reads: Set([]), kills: Set([]), writes: Set([]), exits: false, }
+fn ResourceEffect::is_empty(self : ResourceEffect) -> Bool {
+  !self.exits &&
+  self.reads.is_empty() &&
+  self.writes.is_empty() &&
+  self.kills.is_empty()
+}
+
+///|
+// Skipping a branch or taking zero loop iterations preserves all incoming
+// values, even if executing it would overwrite some of them.
+fn ResourceEffect::optional(self : ResourceEffect) -> ResourceEffect {
+  if self.kills.is_empty() {
+    self
+  } else {
+    { ..self, kills: no_resources, }
+  }
 }
 
 ///|
@@ -69,11 +104,14 @@ fn ResourceEffect::then(
   self : ResourceEffect,
   next : ResourceEffect,
 ) -> ResourceEffect {
+  if self.is_empty() {
+    return next
+  }
+  if next.is_empty() {
+    return self
+  }
   {
-    reads: resource_union(
-      self.reads,
-      resource_difference(next.reads, self.kills),
-    ),
+    reads: self.before(next.reads),
     // A later store cannot kill the incoming value on an earlier exit path.
     kills: if self.exits {
       self.kills
@@ -90,11 +128,19 @@ fn ResourceEffect::choice(
   self : ResourceEffect,
   other : ResourceEffect,
 ) -> ResourceEffect {
+  if self.is_empty() {
+    return other.optional()
+  }
+  if other.is_empty() {
+    return self.optional()
+  }
   {
     reads: resource_union(self.reads, other.reads),
-    kills: Set::from_iter(
-      self.kills.iter().filter(id => other.kills.contains(id)),
-    ),
+    kills: if self.kills.is_empty() || other.kills.is_empty() {
+      no_resources
+    } else {
+      self.kills.intersection(other.kills)
+    },
     writes: resource_union(self.writes, other.writes),
     exits: self.exits || other.exits,
   }
@@ -105,12 +151,20 @@ fn ResourceEffect::before(
   self : ResourceEffect,
   after : Set[Int32],
 ) -> Set[Int32] {
-  resource_union(self.reads, resource_difference(after, self.kills))
+  if after.is_empty() {
+    return self.reads
+  }
+  let live = if self.kills.is_empty() {
+    after
+  } else {
+    after.difference(self.kills)
+  }
+  resource_union(self.reads, live)
 }
 
 ///|
 fn ResourceEffect::observed(self : ResourceEffect) -> Set[Int32] {
-  resource_union(self.reads, resource_difference(self.writes, self.kills))
+  self.before(self.writes)
 }
 
 ///|
