@@ -72,9 +72,7 @@ fn Emitter::initial_state(self : Emitter) -> Array[@mbt_ast.Stmt] {
       Eval(call("ignore", [position]))
     },
   )
-  if !self.uses_context() &&
-    self.input_mode is Array &&
-    self.support.tracks_positions() {
+  if !self.uses_context() && self.needs_last_pos() {
     let position = @mbt_ast.Expr::Ident("initial_position")
     statements.push(
       if self.consumes_input {

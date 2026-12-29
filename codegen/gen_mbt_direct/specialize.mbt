@@ -87,6 +87,7 @@ fn specialize_emitter(
   let emitter = repair_layout(current, knowledge)
     .select_fusion()
     .commute_local_pushes(knowledge)
+    .reuse_array_positions()
     .link_regions()
     .select_reductions()
   // Flatten only after resource placement. The stack stays one shared

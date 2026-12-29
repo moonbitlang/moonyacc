@@ -23,7 +23,7 @@ fn Emitter::context_storage(
       ),
     )
   }
-  if self.input_mode is Array && self.support.tracks_positions() {
+  if self.needs_last_pos() {
     fields.push(
       (
         {
