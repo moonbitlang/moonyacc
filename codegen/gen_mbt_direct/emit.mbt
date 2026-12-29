@@ -5,12 +5,12 @@ fn Emitter::parser_items(
   no_comments~ : Bool,
 ) -> Array[@mbt_ast.Item] {
   let items = [self.result_item()]
-  if self.has_stack {
+  let layout = self.state_layout
+  if self.has_stack && !(layout is ContextStack) {
     items.push(
-      state_stack_item(
-        self.physical_saves,
-        diagnostics=self.diagnostics,
-        journal=self.journal,
+      @mbt_ast.item(
+        Struct("YYStateStack", self.state_stack_fields().map(pair => pair.0)),
+        visibility=Private,
       ),
     )
   }
@@ -33,8 +33,8 @@ fn Emitter::parser_items(
     items.push(self.entry_item(index, entry))
   }
   if self.journal {
-    items.push(state_extend_undo_item())
-    items.push(state_push_item(journal=true))
+    items.push(state_extend_undo_item(layout))
+    items.push(state_push_item(layout, journal=true))
   }
   let has_plain_push = if self.diagnostics {
     self.checkpoints.has_unprotected_push(self.program)
@@ -42,14 +42,17 @@ fn Emitter::parser_items(
     self.program.blocks.any(b => b.all_instructions().any(i => i is Push(_)))
   }
   if has_plain_push {
-    items.push(state_push_item(journal=false))
+    items.push(state_push_item(layout, journal=false))
+  }
+  if !(layout is ArrayStack) && (self.journal || has_plain_push) {
+    items.push(state_grow_item(layout))
   }
   if self.has_stack {
     if self.physical_saves {
-      items.push(state_checkpoint_item(journal=self.journal))
+      items.push(state_checkpoint_item(layout, journal=self.journal))
     }
     if self.diagnostics {
-      items.push(state_snapshot_item(journal=self.journal))
+      items.push(state_snapshot_item(layout, journal=self.journal))
     }
   }
   items

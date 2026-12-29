@@ -67,7 +67,7 @@ fn Emitter::push_cell(
   } else {
     "yy_stack_push"
   }
-  statements.push(Eval(call(helper, [self.machine("stack"), state])))
+  statements.push(Eval(call(helper, [self.stack_owner(), state])))
   if self.cache_state {
     statements.push(Assign(self.machine("state"), state))
   }

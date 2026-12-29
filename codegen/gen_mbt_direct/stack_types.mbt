@@ -92,6 +92,81 @@ fn StackStorage::above(
 }
 
 ///|
+// O2 uses the parser context itself as the stack when one exists. A
+// single-function parser only needs the smaller, standalone record.
+priv enum StateStackLayout {
+  ArrayStack
+  FixedStack
+  ContextStack
+}
+
+///|
+fn StateStackLayout::type_(self : StateStackLayout) -> @elab.TypeExpr {
+  type_(if self is ContextStack { "YYContext" } else { "YYStateStack" })
+}
+
+///|
+fn Emitter::stack_owner(self : Emitter) -> @mbt_ast.Expr {
+  if self.state_layout is ContextStack {
+    Ident("_env")
+  } else {
+    self.machine("stack")
+  }
+}
+
+///|
+/// The same fields and initial values describe both stack owners. Depth
+/// counts live LR states, including the initial state in slot zero.
+fn Emitter::state_stack_fields(
+  self : Emitter,
+) -> Array[(@mbt_ast.Field, @mbt_ast.Expr)] {
+  let fixed = !(self.state_layout is ArrayStack)
+  let values = if fixed { "FixedArray" } else { "Array" }
+  let fields : Array[(@mbt_ast.Field, @mbt_ast.Expr)] = [
+    (
+      {
+        name: "values",
+        type_: @mbt_common.named_type(values, [type_("Int")]),
+        mutable: fixed,
+      },
+      if fixed {
+        call("FixedArray::make", [Int(32), Ident("initial_state")])
+      } else {
+        Array([Ident("initial_state")])
+      },
+    ),
+    ({ name: "depth", type_: type_("Int"), mutable: true, }, Int(1)),
+  ]
+  if self.diagnostics {
+    fields.push(
+      (
+        {
+          name: "checkpoint",
+          type_: type_("Int"),
+          mutable: self.physical_saves,
+        },
+        Int(1),
+      ),
+    )
+  }
+  if self.journal {
+    fields.append([
+      ({ name: "saved_prefix", type_: type_("Int"), mutable: true, }, Int(1)),
+      ({ name: "saved_state", type_: type_("Int"), mutable: true, }, Int(0)),
+      (
+        {
+          name: "undo",
+          type_: @mbt_common.named_type("Array", [type_("Int")]),
+          mutable: false,
+        },
+        Array([]),
+      ),
+    ])
+  }
+  fields
+}
+
+///|
 fn Emitter::stack_storage(
   self : Emitter,
 ) -> Array[(@mbt_ast.Field, @mbt_ast.Expr)] {
@@ -106,21 +181,10 @@ fn Emitter::stack_storage(
     } else {
       []
     }
+  } else if self.state_layout is ContextStack {
+    self.state_stack_fields()
   } else {
-    let initial : Array[(String, @mbt_ast.Expr)] = [
-      ("values", Array([Ident("initial_state")])),
-      ("depth", Int(1)),
-    ]
-    if self.diagnostics {
-      initial.push(("checkpoint", Int(1)))
-    }
-    if self.journal {
-      initial.append([
-        ("saved_prefix", Int(1)),
-        ("saved_state", Int(0)),
-        ("undo", Array([])),
-      ])
-    }
+    let initial = self.state_stack_fields().map(pair => (pair.0.name, pair.1))
     [
       (
         { name: "stack", type_: type_("YYStateStack"), mutable: false, },
@@ -197,7 +261,7 @@ fn Emitter::state_at(self : Emitter, depth : Int32) -> @mbt_ast.Expr {
 
 ///|
 fn Emitter::stored_state_at(self : Emitter, depth : Int32) -> @mbt_ast.Expr {
-  let stack = self.machine("stack")
+  let stack = self.stack_owner()
   Index(
     Field(stack, Named("values")),
     Binary(Subtract, Field(stack, Named("depth")), Int(depth + 1)),

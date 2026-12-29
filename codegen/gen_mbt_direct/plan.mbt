@@ -35,6 +35,7 @@ priv struct Emitter {
   slots : Map[Int32, (Int32, Int32)]
   slot_types : Array[SlotType]
   stack : StackStorage
+  state_layout : StateStackLayout
   maxima : Array[Int32]
   local_slots : Set[(Int32, Int32)]
   region_errors : Set[Int32]
@@ -173,6 +174,7 @@ fn Emitter::with_plan(
     slots: {},
     slot_types: [],
     stack: StackStorage::new(program, demand, meta.position_data_type),
+    state_layout: ArrayStack,
     maxima: [],
     local_slots: Set([]),
     region_errors: error_regions(control),
