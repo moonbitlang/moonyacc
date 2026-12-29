@@ -21,7 +21,7 @@ fn Emitter::previous_position(
     return value
   }
   If(
-    Binary(Equal, Field(self.machine("stack"), Named("depth")), Int(depth + 1)),
+    Binary(Equal, Field(self.stack_owner(), Named("depth")), Int(depth + 1)),
     value_block(self.machine("initial_position")),
     Some(value_block(value)),
   )

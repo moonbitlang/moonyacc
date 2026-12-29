@@ -3,13 +3,13 @@
 /// groups requests from one caller, including its branch alternatives. This
 /// preserves sharing at a goto fanout; each request includes all specialized
 /// successors it needs. Labels and proofs never escape this plan.
-pub struct StateSpecializations {
-  priv source : Program
-  priv expanded : Program
-  priv versions : Array[StateVersion]
-  priv groups : Array[Array[Int32]]
-  priv base_growth : Int32
-  priv decisions : Map[Int32, Int32]
+struct StateSpecializations {
+  source : Program
+  expanded : Program
+  versions : Array[StateVersion]
+  groups : Array[Array[Int32]]
+  base_growth : Int32
+  decisions : Map[Int32, Int32]
 }
 
 ///|

@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbitlang/yacc/codegen/direct_ir/control_flow"
 
 import {
@@ -18,9 +18,7 @@ pub suberror InvalidControl {
 }
 
 // Types and methods
-pub struct Analysis {
-  // private fields
-}
+type Analysis
 pub fn Analysis::isolate(Self) -> Plan raise InvalidControl
 pub fn Analysis::plan(Self, costs~ : Array[Int32], partitioning? : Partitioning) -> Plan raise InvalidControl
 

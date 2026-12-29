@@ -64,11 +64,11 @@ fn SnapshotPlan::capture(
   self : SnapshotPlan,
   suffix : Array[@mbt_ast.Expr],
   machine : (String) -> @mbt_ast.Expr,
-  physical~ : Bool = true,
+  stack? : @mbt_ast.Expr,
 ) -> Array[@mbt_ast.Stmt] {
   guard suffix.length() <= self.width else { abort("snapshot suffix overflow") }
-  let statements : Array[@mbt_ast.Stmt] = if physical {
-    [Eval(call("yy_stack_checkpoint", [machine("stack")]))]
+  let statements : Array[@mbt_ast.Stmt] = if stack is Some(owner) {
+    [Eval(call("yy_stack_checkpoint", [owner]))]
   } else {
     []
   }
@@ -91,7 +91,11 @@ fn Emitter::save_snapshot(
   self.snapshots.capture(
     suffix.map(v => self.value(v)),
     name => self.machine(name),
-    physical=self.has_stack && !checkpoint.current,
+    stack?=if self.has_stack && !checkpoint.current {
+      Some(self.stack_owner())
+    } else {
+      None
+    },
   )
 }
 
@@ -132,7 +136,7 @@ fn SnapshotPlan::states(
 ///|
 fn Emitter::snapshot_states(self : Emitter) -> @mbt_ast.Expr {
   let prefix = if self.has_stack {
-    call("yy_stack_snapshot", [self.machine("stack")])
+    call("yy_stack_snapshot", [self.stack_owner()])
   } else {
     call("@list.List", [Array([self.machine("initial_state")])])
   }

@@ -84,11 +84,22 @@ fn specialize_emitter(
       pending.push(tried[:middle].to_owned())
     }
   }
-  repair_layout(current, knowledge)
-  .select_fusion()
-  .commute_local_pushes(knowledge)
-  .link_regions()
-  .select_reductions()
+  let emitter = repair_layout(current, knowledge)
+    .select_fusion()
+    .commute_local_pushes(knowledge)
+    .link_regions()
+    .select_reductions()
+  // Flatten only after resource placement. The stack stays one shared
+  // object throughout analysis, so its depth and journal fields cannot
+  // be promoted to locals across calls to the stack helpers.
+  {
+    ..emitter,
+    state_layout: if emitter.uses_context() {
+      ContextStack
+    } else {
+      FixedStack
+    },
+  }
 }
 
 ///|

@@ -1,53 +1,70 @@
 ///|
-/// Diagnostics observe the stack at the last shift. Keep the first displaced
-/// state inline and materialize a suffix only on a second distinct overwrite.
-/// Both buffers are bounded by the maximum materialized LR depth. Semantic
-/// arrays are independent and are never retained by diagnostic snapshots.
-fn state_stack_item(
-  saves : Bool,
-  diagnostics~ : Bool,
-  journal~ : Bool,
-) -> @mbt_ast.Item {
-  let fields : Array[@mbt_ast.Field] = [
-    {
-      name: "values",
-      type_: @mbt_common.named_type("Array", [type_("Int")]),
-      mutable: false,
-    },
-    { name: "depth", type_: type_("Int"), mutable: true, },
-  ]
-  if diagnostics {
-    fields.push({ name: "checkpoint", type_: type_("Int"), mutable: saves, })
-  }
-  if journal {
-    fields.append([
-      { name: "saved_prefix", type_: type_("Int"), mutable: true, },
-      { name: "saved_state", type_: type_("Int"), mutable: true, },
-      {
-        name: "undo",
-        type_: @mbt_common.named_type("Array", [type_("Int")]),
-        mutable: false,
-      },
-    ])
-  }
-  @mbt_ast.item(Struct("YYStateStack", fields), visibility=Private)
-}
-
-///|
 fn stack_field(name : String) -> @mbt_ast.Expr {
   Field(Ident("stack"), Named(name))
 }
 
 ///|
-fn state_write(
-  stack : @mbt_ast.Expr,
-  state : @mbt_ast.Expr,
-) -> Array[@mbt_ast.Stmt] {
-  let depth = @mbt_ast.Expr::Field(stack, Named("depth"))
-  [
-    array_stack_write(Field(stack, Named("values")), depth, state),
-    Augment(depth, Add, Int(1)),
-  ]
+// Growth runs only at capacity. Every checkpoint slot is within the
+// copied prefix, and the undo log uses indices independent of the buffer.
+fn state_grow_item(layout : StateStackLayout) -> @mbt_ast.Item {
+  let depth = stack_field("depth")
+  let values = stack_field("values")
+  @mbt_ast.item(
+    Function(
+      @mbt_ast.function(
+        "yy_stack_grow",
+        [typed("stack", layout.type_())],
+        body([
+          binding("required", Binary(Add, depth, Int(1))),
+          Guard(
+            Binary(Greater, Ident("required"), depth),
+            value_block(call("panic", [])),
+          ),
+          // Match Array's fallback to the exact size if doubling wraps.
+          binding(
+            "capacity",
+            call("Int::max", [
+              Ident("required"),
+              Binary(Multiply, depth, Int(2)),
+            ]),
+          ),
+          binding("next", call("FixedArray::make", [Ident("capacity"), Int(0)])),
+          Eval(
+            MethodCall(values, "blit_to", [
+              Positional(Ident("next")),
+              Labelled("len", depth),
+            ]),
+          ),
+          Assign(values, Ident("next")),
+        ]),
+        result=type_("Unit"),
+      ),
+    ),
+    attributes=[{ name: "inline", arguments: [Positional(Ident("never"))], }],
+  )
+}
+
+///|
+fn state_write(layout : StateStackLayout) -> Array[@mbt_ast.Stmt] {
+  let depth = stack_field("depth")
+  let values = stack_field("values")
+  let state = @mbt_ast.Expr::Ident("state")
+  let write : Array[@mbt_ast.Stmt] = if layout is ArrayStack {
+    [array_stack_write(values, depth, state)]
+  } else {
+    [
+      Eval(
+        If(
+          Binary(Equal, depth, dot_call(values, "length", [])),
+          value_block(call("yy_stack_grow", [Ident("stack")])),
+          None,
+        ),
+      ),
+      Assign(Index(values, depth), state),
+    ]
+  }
+  write.push(Augment(depth, Add, Int(1)))
+  write
 }
 
 ///|
@@ -78,14 +95,14 @@ fn undo_index(index : @mbt_ast.Expr) -> @mbt_ast.Expr {
 // On promotion copy down to the lower of the two indices, substituting the
 // saved state for the first overwrite. When extending an existing suffix,
 // the loop starts below first and reads only untouched values.
-fn state_extend_undo_item() -> @mbt_ast.Item {
+fn state_extend_undo_item(layout : StateStackLayout) -> @mbt_ast.Item {
   let prefix = stack_field("saved_prefix")
   let saved = stack_field("saved_state")
   @mbt_ast.item(
     Function(
       @mbt_ast.function(
         "yy_stack_extend_undo",
-        [typed("stack", type_("YYStateStack"))],
+        [typed("stack", layout.type_())],
         body([
           binding("first", prefix),
           binding(
@@ -154,7 +171,7 @@ fn preserve_checkpoint_slot() -> @mbt_ast.Stmt {
 }
 
 ///|
-fn state_push_item(journal~ : Bool) -> @mbt_ast.Item {
+fn state_push_item(layout : StateStackLayout, journal~ : Bool) -> @mbt_ast.Item {
   @mbt_ast.item(
     Function(
       @mbt_ast.function(
@@ -163,7 +180,7 @@ fn state_push_item(journal~ : Bool) -> @mbt_ast.Item {
         } else {
           "yy_stack_push_unprotected"
         },
-        [typed("stack", type_("YYStateStack")), typed("state", type_("Int"))],
+        [typed("stack", layout.type_()), typed("state", type_("Int"))],
         body(
           [
             ..if journal {
@@ -171,7 +188,7 @@ fn state_push_item(journal~ : Bool) -> @mbt_ast.Item {
             } else {
               []
             },
-            ..state_write(Ident("stack"), Ident("state")),
+            ..state_write(layout),
           ],
         ),
         result=type_("Unit"),
@@ -181,12 +198,15 @@ fn state_push_item(journal~ : Bool) -> @mbt_ast.Item {
 }
 
 ///|
-fn state_checkpoint_item(journal~ : Bool) -> @mbt_ast.Item {
+fn state_checkpoint_item(
+  layout : StateStackLayout,
+  journal~ : Bool,
+) -> @mbt_ast.Item {
   @mbt_ast.item(
     Function(
       @mbt_ast.function(
         "yy_stack_checkpoint",
-        [typed("stack", type_("YYStateStack"))],
+        [typed("stack", layout.type_())],
         body(
           [
             Assign(stack_field("checkpoint"), stack_field("depth")),
@@ -209,7 +229,10 @@ fn state_checkpoint_item(journal~ : Bool) -> @mbt_ast.Item {
 }
 
 ///|
-fn state_snapshot_item(journal~ : Bool) -> @mbt_ast.Item {
+fn state_snapshot_item(
+  layout : StateStackLayout,
+  journal~ : Bool,
+) -> @mbt_ast.Item {
   let list = @mbt_common.named_type("@list.List", [type_("Int")])
   let i = @mbt_ast.Expr::Ident("i")
   let value = if !journal {
@@ -230,7 +253,7 @@ fn state_snapshot_item(journal~ : Bool) -> @mbt_ast.Item {
     Function(
       @mbt_ast.function(
         "yy_stack_snapshot",
-        [typed("stack", type_("YYStateStack"))],
+        [typed("stack", layout.type_())],
         body(
           [
             LetMut("states", Some(list), call("@list.List", [Array([])])),

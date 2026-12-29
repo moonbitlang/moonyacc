@@ -15,9 +15,11 @@ test "virtual diagnostic suffixes have independent scalar storage" {
   assert_eq(plan.storage().map(pair => pair.0.name), [
     "error_depth", "error_suffix_0", "error_suffix_1", "error_suffix_2",
   ])
-  guard plan.capture([Int(4), Ident("dynamic_state"), Int(6)], name => {
-      Ident(name)
-    })
+  guard plan.capture(
+      [Int(4), Ident("dynamic_state"), Int(6)],
+      name => Ident(name),
+      stack=Ident("stack"),
+    )
     is [
       Eval(Call(Ident("yy_stack_checkpoint"), [Positional(Ident("stack"))])),
       Assign(Ident("error_suffix_0"), Int(4)),
@@ -27,13 +29,16 @@ test "virtual diagnostic suffixes have independent scalar storage" {
     ] else {
     fail("snapshot must copy the virtual states at capture time")
   }
-  guard plan.capture([], name => Ident(name))
-    is [Eval(_), Assign(Ident("error_depth"), Int(0))] else {
+  guard plan.capture([], name => Ident(name), stack=Ident("_env"))
+    is [
+      Eval(Call(Ident("yy_stack_checkpoint"), [Positional(Ident("_env"))])),
+      Assign(Ident("error_depth"), Int(0)),
+    ] else {
     fail("an ordinary shift must hide the previous virtual suffix")
   }
   let absent = SnapshotPlan::new([])
   assert_true(
-    plan.capture([Int(9)], name => Ident(name), physical=false)
+    plan.capture([Int(9)], name => Ident(name))
     is [
       Assign(Ident("error_suffix_0"), Int(9)),
       Assign(Ident("error_depth"), Int(1)),

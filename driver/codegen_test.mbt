@@ -131,7 +131,7 @@ test "split direct O2 regions call known destinations with a bounded chain" {
 }
 
 ///|
-test "only direct O2 combines reductions across expression levels" {
+test "direct O2 combines reductions and uses fixed state buffers in both layouts" {
   // Several enclosing contexts share the same precedence ladder. The
   // innermost operator determines how far a chain is allowed to reduce.
   let levels = Array::makei(4, i => {
@@ -163,8 +163,37 @@ test "only direct O2 combines reductions across expression levels" {
   assert_false(single.contains("fn _yy_region_"))
   assert_true(single.contains("let _yy_chain_state"))
   assert_true(single.contains("let _yy_chain_token"))
+  assert_true(single.contains("fn yy_stack_grow(stack : YYStateStack)"))
   let split = generate(23, O2)
   assert_true(split.contains("fn _yy_region_"))
   assert_true(split.contains("let _yy_chain_state"))
-  assert_false(generate(2, O1).contains("_yy_chain_"))
+  assert_true(split.contains("fn yy_stack_grow(stack : YYContext)"))
+  assert_true(split.contains("yy_stack_checkpoint(_env)"))
+  assert_true(split.contains("yy_stack_snapshot(_env)"))
+  assert_false(split.contains("YYStateStack"))
+  for output in [single, split] {
+    assert_true(output.contains("mut values : FixedArray[Int]"))
+    assert_true(output.contains("values.blit_to("))
+  }
+  let ordinary = generate(2, O1)
+  assert_false(ordinary.contains("_yy_chain_"))
+  assert_false(ordinary.contains("yy_stack_grow"))
+  assert_true(ordinary.contains("values : Array[Int]"))
+}
+
+///|
+test "direct O2 omits state storage when no LR stack is needed" {
+  let grammar =
+    #|%token A
+    #|%start<Int> start
+    #|%%
+    #|start: A { 0 };
+  let output = @driver.compile(
+    grammar,
+    filename="stackless.mbty",
+    generator=@gen_mbt_direct.new(optimization_level=O2),
+  )
+  assert_false(output.contains("YYStateStack"))
+  assert_false(output.contains("yy_stack_grow"))
+  assert_false(output.contains("FixedArray::make"))
 }

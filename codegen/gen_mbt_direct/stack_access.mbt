@@ -40,7 +40,7 @@ fn Emitter::pop_cells(
   }
   statements.push(
     Augment(
-      Field(self.machine("stack"), Named("depth")),
+      Field(self.stack_owner(), Named("depth")),
       Subtract,
       Int(cells.length()),
     ),

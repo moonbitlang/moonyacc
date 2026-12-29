@@ -1,11 +1,11 @@
 ///|
 /// One global loop/join analysis for an exact CFG. Costing and competing
 /// partitions reuse it; rebuild it after any IR rewrite.
-pub struct Analysis {
-  priv source : @direct_ir.Program
-  priv graph : Graph
-  priv forest : LoopForest
-  priv whole : Control?
+struct Analysis {
+  source : @direct_ir.Program
+  graph : Graph
+  forest : LoopForest
+  whole : Control?
 }
 
 ///|

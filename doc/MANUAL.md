@@ -127,6 +127,8 @@ You can also write `-O 2`, `--optimization-level 2`, or `--optimization-level=2`
 
 Optimization flags do not select the direct backend and have no effect on code or table generation. O2 can take longer to generate, produce more code, or run slower than O1 on a particular workload or target. Compare the levels using your grammar, lexer, actions, and compilation target.
 
+When an O2 parser needs a physical LR state stack, it stores state numbers in a `FixedArray[Int]` with a separate depth. The buffer starts with 32 slots and grows on demand. Split parsers keep the buffer, depth, and diagnostic checkpoint fields directly in their shared context. Single-function parsers keep them in a local stack record. Semantic values and positions use separate typed storage.
+
 After O2 selects its final control-flow graph, it can fuse a bounded set of regions into one MoonBit function. Each region keeps its inner control structure. A second structured tree routes between regions and carries the destination block when a region has multiple entries. The generator compares dispatch sites and emitted operations, including frame writes, and uses separate region functions when the fused candidate exceeds the budget.
 
 When regions remain separate, O2 splits multiple-entry regions at their entries and shared joins. Each resulting function has a single entry, so a known transfer can call its destination directly after saving the live values. The driver resumes after at most 128 region bodies, bounding the call depth even on targets without tail-call optimization. Errors return to the driver with the original lookahead and last-shift checkpoint. This layout can increase the number of generated functions.

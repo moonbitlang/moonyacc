@@ -164,7 +164,7 @@ priv enum YYResult {
 
 ///|
 priv struct YYStateStack {
-  values : Array[Int]
+  mut values : FixedArray[Int]
   mut depth : Int
   mut checkpoint : Int
 }
@@ -176,7 +176,7 @@ fn yy_parse(
 ) -> YYResult raise ParseError {
   let initial_position = start_pos
   let stack : YYStateStack = YYStateStack::{
-    values: [initial_state], depth: 1, checkpoint: 1
+    values: FixedArray::make(32, initial_state), depth: 1, checkpoint: 1
   }
   let mut state : Int = initial_state
   let _yy_stack_0 : Array[Int] = []
@@ -466,11 +466,23 @@ pub fn start(read_token : (() -> (Token, Int, Int)), start_pos : Int) -> (
 ///|
 fn yy_stack_push_unprotected(stack : YYStateStack, state : Int) -> Unit {
   if stack.depth == stack.values.length() {
-    stack.values.push(state)
-  } else {
-    stack.values[stack.depth] = state
+    yy_stack_grow(stack)
   }
+  stack.values[stack.depth] = state
   stack.depth += 1
+}
+
+///|
+#inline(never)
+fn yy_stack_grow(stack : YYStateStack) -> Unit {
+  let required = stack.depth + 1
+  guard required > stack.depth else {
+    panic()
+  }
+  let capacity = Int::max(required, stack.depth * 2)
+  let next = FixedArray::make(capacity, 0)
+  stack.values.blit_to(next, len=stack.depth)
+  stack.values = next
 }
 
 ///|

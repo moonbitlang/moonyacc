@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbitlang/yacc/grm"
 
 // Values
@@ -14,9 +14,7 @@ pub(all) enum Associativity {
   NonAssoc
 }
 
-pub struct BuilderContext {
-  // private fields
-}
+type BuilderContext
 pub fn BuilderContext::add_production(Self, String, Array[String]) -> Int32
 pub fn BuilderContext::set_prec(Self, String, Associativity, Int32) -> Unit
 pub fn BuilderContext::set_start(Self, String) -> Unit

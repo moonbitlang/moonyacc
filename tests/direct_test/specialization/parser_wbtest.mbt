@@ -60,3 +60,43 @@ test "O2 preserves failure before a conditional epsilon action" {
   assert_eq(reads, 3)
   assert_eq(events.val, ["prefix-b", "number", "factor", "value"])
 }
+
+///|
+test "O2 stack growth preserves predecessor states, locations and errors" {
+  for depth in [30, 31, 32, 33, 63, 64, 65, 257] {
+    let tokens : Array[Token] = [A]
+    for _ in 0..<depth {
+      tokens.push(LP)
+    }
+    // The number reduces to -7, a fixed point of the parenthesized action.
+    tokens.push(NUMBER(-4))
+    for _ in 0..<depth {
+      tokens.push(RP)
+    }
+    tokens.push(EOF)
+    let mut cursor = 0
+    fn next() -> (Token, Int32, Int32) {
+      let i = cursor
+      cursor += 1
+      (tokens[i], i, i + 1)
+    }
+    events.val = []
+    assert_eq(start(next, -1), (-7, 1, tokens.length() - 1))
+    assert_eq(cursor, tokens.length())
+    // Fail after the inner parentheses have all been reduced.
+    let missing = tokens.length() - 2
+    tokens[missing] = EOF
+    cursor = 0
+    events.val = []
+    try start(next, -1) catch {
+      UnexpectedToken(EOF, loc, expected) => {
+        assert_eq(loc, (missing, missing + 1))
+        assert_true(expected is [TK_RP])
+      }
+      _ => fail("wrong error after growing the state stack")
+    } noraise {
+      _ => fail("accepted an unclosed parenthesis")
+    }
+    assert_eq(cursor, missing + 1)
+  }
+}
