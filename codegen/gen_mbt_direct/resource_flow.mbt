@@ -1,6 +1,5 @@
 ///|
-// Live sets are replaced, never mutated. Only a join with multiple
-// successors needs its own accumulator.
+// Reconstruct the full live-out set for the independent fixed-point check.
 fn resource_live_out(
   targets : Array[Int32],
   live : Array[Set[Int32]],
@@ -29,28 +28,42 @@ fn ResourcePlan::solve(
   accesses : Array[Set[Int32]],
   successors : Array[Array[Int32]],
 ) -> ResourcePlan {
-  let live = Array::make(effects.length(), no_resources)
+  // Each block owns its live set. A resource first becomes live at a
+  // direct read, then propagates backwards until a definite write.
+  let live = effects.map(effect => effect.reads.copy())
   let predecessors = effects.map(_ => Set([]))
   for source, next in successors {
     for target in next {
       predecessors[target].insert(source)
     }
   }
-  let pending = effects.mapi((id, _) => id)
-  let queued = Set(pending)
-  while pending.pop() is Some(label) {
-    queued.remove(label)
-    let after = resource_live_out(successors[label], live)
-    let before = effects[label].before(after)
-    if before != live[label] {
-      live[label] = before
-      for source in predecessors[label] {
-        if !queued.contains(source) {
-          queued.insert(source)
-          pending.push(source)
+  // A non-empty delta doubles as the worklist membership flag. Each
+  // (block, resource) pair is forwarded to its predecessors only once.
+  let delta = live.map(ids => ids.to_array())
+  let pending = []
+  for label, ids in delta {
+    if !ids.is_empty() {
+      pending.push(label)
+    }
+  }
+  while pending.pop() is Some(target) {
+    let added = delta[target]
+    for source in predecessors[target] {
+      if source == target {
+        continue
+      }
+      let next = delta[source]
+      let kills = effects[source].kills
+      for id in added {
+        if !kills.contains(id) && live[source].insert_and_check(id) {
+          if next.is_empty() {
+            pending.push(source)
+          }
+          next.push(id)
         }
       }
     }
+    added.clear()
   }
   let plan = { catalog, helpers, effects, accesses, successors, live, }
   guard! plan.valid()
