@@ -1,0 +1,6 @@
+%position<(Int, Int)>
+%token VALUE EOF
+%start<Array[(Int, Int)]> spans
+%%
+spans: here VALUE here EOF { [$1, $startpos($2), $endpos($2), $3, $startpos($4), $endpos($4)]};
+%inline here -> (Int, Int): { $endpos};

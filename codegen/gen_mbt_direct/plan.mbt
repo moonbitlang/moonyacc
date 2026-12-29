@@ -11,6 +11,7 @@ priv struct Emitter {
   locality : Bool
   cache_ready : Bool
   cache_json : Bool
+  reuse_positions : Bool
   control : @control_flow.Plan
   block_estimates : Array[Int32]
   resources : ResourcePlan?
@@ -138,6 +139,7 @@ fn Emitter::with_plan(
     checkpoints: prepared.checkpoints,
     input_mode,
     optimize_resources,
+    reuse_positions: false,
     locality: false,
     cache_ready: program.blocks.any(b => {
       b.all_instructions().any(i => i is EnsureLookahead)

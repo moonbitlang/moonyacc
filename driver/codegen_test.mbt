@@ -131,6 +131,38 @@ test "split direct O2 regions call known destinations with a bounded chain" {
 }
 
 ///|
+test "direct O2 reuses array spans and still clears token payloads" {
+  let grammar =
+    #|%position<(Int, Int)>
+    #|%token VALUE EOF
+    #|%start<Unit> start
+    #|%%
+    #|start: VALUE EOF { () };
+  fn generate(input_mode : @driver.InputMode) {
+    @driver.compile(
+      grammar,
+      filename="positions.mbty",
+      input_mode~,
+      mode=JsonCst,
+      generator=@gen_mbt_direct.new(optimization_level=O2),
+    )
+  }
+  let array = generate(Array)
+  assert_false(array.contains("last_pos"))
+  assert_true(array.contains("_yy_token_start : (Int, Int) = initial_position"))
+  assert_true(array.contains("_yy_token_end : (Int, Int) = initial_position"))
+  assert_true(array.contains("_yy_token_start = _yy_token_end"))
+  assert_false(array.contains("_yy_token_end.unwrap()"))
+  let pull = generate(Pull)
+  assert_true(pull.contains("_yy_token_start = None"))
+  assert_true(pull.contains("_yy_token_end = None"))
+  for output in [array, pull] {
+    assert_true(output.contains("_yy_token_token = None"))
+    assert_true(output.contains("_yy_token_value = Json::null()"))
+  }
+}
+
+///|
 test "direct O2 combines reductions and uses fixed state buffers in both layouts" {
   // Several enclosing contexts share the same precedence ladder. The
   // innermost operator determines how far a chain is allowed to reduce.
@@ -171,11 +203,14 @@ test "direct O2 combines reductions and uses fixed state buffers in both layouts
   assert_true(split.contains("yy_stack_checkpoint(_env)"))
   assert_true(split.contains("yy_stack_snapshot(_env)"))
   assert_false(split.contains("YYStateStack"))
+  assert_true(split.contains("_env._yy_token_start = _env._yy_token_end"))
   for output in [single, split] {
+    assert_false(output.contains("last_pos"))
     assert_true(output.contains("mut values : FixedArray[Int]"))
     assert_true(output.contains("values.blit_to("))
   }
   let ordinary = generate(2, O1)
+  assert_true(ordinary.contains("last_pos"))
   assert_false(ordinary.contains("_yy_chain_"))
   assert_false(ordinary.contains("yy_stack_grow"))
   assert_true(ordinary.contains("values : Array[Int]"))

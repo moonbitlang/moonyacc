@@ -1,0 +1,33 @@
+// Generated file, DON'T EDIT IT
+package "moonbitlang/yacc_tests/direct_test/position_cache"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn spans(Array[(Token, (Int32, Int32), (Int32, Int32))], initial_pos? : (Int32, Int32)) -> Array[(Int32, Int32)] raise ParseError
+
+// Errors
+pub suberror ParseError {
+  UnexpectedToken(Token, ((Int32, Int32), (Int32, Int32)), Array[TokenKind])
+  UnexpectedEndOfInput((Int32, Int32), Array[TokenKind])
+}
+
+// Types and methods
+pub(all) enum Token {
+  VALUE
+  EOF
+}
+pub fn Token::kind(Self) -> TokenKind
+
+pub(all) enum TokenKind {
+  TK_VALUE
+  TK_EOF
+}
+pub impl Show for TokenKind
+pub impl @debug.Debug for TokenKind
+
+// Type aliases
+
+// Traits

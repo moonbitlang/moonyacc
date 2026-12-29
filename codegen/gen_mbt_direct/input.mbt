@@ -113,8 +113,7 @@ fn Emitter::read_token_body(self : Emitter) -> @mbt_ast.Block {
     self.cache(
       call("Some", [Ident("token")]),
       payload,
-      Ident("sp"),
-      Ident("ep"),
+      Some((Ident("sp"), Ident("ep"))),
     ),
   )
   if self.input_mode is Array {
@@ -126,16 +125,7 @@ fn Emitter::read_token_body(self : Emitter) -> @mbt_ast.Block {
           dot_call(self.machine("tokens"), "length", []),
         ),
         body(read),
-        Some(
-          body(
-            self.cache(
-              Ident("None"),
-              call("Json::null", []),
-              self.machine("last_pos"),
-              self.machine("last_pos"),
-            ),
-          ),
-        ),
+        Some(body(self.cache(Ident("None"), call("Json::null", []), None))),
       ),
     )
   } else {
