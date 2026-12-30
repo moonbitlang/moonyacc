@@ -52,8 +52,7 @@ fn ResourceAnalyzer::expr(
   expr : @mbt_ast.Expr,
 ) -> ResourceEffect {
   if self.catalog.place(expr) is Some(id) {
-    self.direct.insert(id)
-    self.access_count += 1
+    self.usage.record(id)
     return { ..no_resource_effect, reads: Set([id]), }
   }
   match expr {
@@ -67,7 +66,10 @@ fn ResourceAnalyzer::expr(
     Ident(_) | Int(_) | Bool(_) | String(_) | Char(_) | Unit =>
       no_resource_effect
     Call(Ident(name), [Positional(Ident("_env"))]) if self.helpers.get(name)
-      is Some(effect) => effect
+      is Some(effect) => {
+      self.usage.calls.push(effect)
+      effect
+    }
     Call(callee, args) | MethodCall(callee, _, args) =>
       self.expr(callee).then(self.arguments(args))
     Field(value, _) | Unary(_, value) | Ascribe(value, _) => self.expr(value)

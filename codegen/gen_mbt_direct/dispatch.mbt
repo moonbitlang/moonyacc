@@ -131,7 +131,9 @@ fn Emitter::render_region(
   let scoped = if self.uses_context() {
     let slots = self.regional_slots(region)
     statements.append(self.region_locals(slots))
-    statements.append(self.resource_declarations(resources))
+    if self.resources is Some(plan) {
+      statements.append(plan.declarations(resources))
+    }
     {
       ..self,
       local_slots: slots.used,

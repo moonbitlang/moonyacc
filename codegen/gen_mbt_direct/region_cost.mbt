@@ -17,6 +17,8 @@ fn Emitter::block_costs(self : Emitter) -> Array[Int32] {
 /// Executable AST nodes are a deterministic size estimate, not CPU cycles or
 /// final machine instructions. Names, source locations and whitespace cost
 /// nothing. Count all alternatives, since they all occupy generated code.
+/// Keep the field, binding and assignment weights in sync with the promotion
+/// deltas in resource_select.mbt. The cost tests compare both computations.
 fn emission_cost(block : @mbt_ast.Block) -> Int32 {
   block.statements.fold(init=0, (n, stmt) => n + statement_cost(stmt)) +
   block.result.map(expression_cost).unwrap_or(0)

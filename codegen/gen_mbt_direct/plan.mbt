@@ -15,6 +15,8 @@ priv struct Emitter {
   control : @control_flow.Plan
   block_estimates : Array[Int32]
   resources : ResourcePlan?
+  // Set only on the temporary emitter analyzing one block.
+  resource_jumps : Array[Int32]?
   resource_locals : Set[Int32]
   resource_written : Set[Int32]
   resource_entry_writes : Map[Int32, Set[Int32]]
@@ -155,6 +157,7 @@ fn Emitter::with_plan(
     control,
     block_estimates: [],
     resources: None,
+    resource_jumps: None,
     resource_locals: Set([]),
     resource_written: Set([]),
     resource_entry_writes: Map([]),

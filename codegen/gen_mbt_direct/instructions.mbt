@@ -80,6 +80,11 @@ fn Emitter::jump(
   edge : @direct_ir.Edge,
   routes : Map[Int32, @control_flow.Transfer],
 ) -> @mbt_ast.Block {
+  // Record after case grouping, before choosing a route. An internal
+  // jump here can become an exit when a later layout splits the region.
+  if self.resource_jumps is Some(jumps) {
+    jumps.push(edge.target)
+  }
   let statements = self.copies(edge)
   let route = routes[edge.target]
   statements.append(

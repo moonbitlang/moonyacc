@@ -5,13 +5,7 @@ fn resource_fixture() -> ResourceAnalyzer {
     { name: "ready", type_: type_("Bool"), mutable: true, },
     { name: "token", type_: Option(type_("Token")), mutable: true, },
   ])
-  {
-    catalog,
-    helpers: Map([]),
-    direct: Set([]),
-    access_count: 0,
-    supported: true,
-  }
+  { catalog, helpers: Map([]), usage: ResourceUsage::new(), supported: true, }
 }
 
 ///|
@@ -105,7 +99,7 @@ test "resource sets stay independent across a fork, self-loop and join" {
     analyzer.catalog,
     Map([]),
     effects,
-    effects.map(e => resource_union(e.reads, e.writes)),
+    effects.map(_ => ResourceUsage::new()),
     [[1, 2], [1, 3], [3], [4], []],
   )
   assert_true(
@@ -127,6 +121,49 @@ test "resource sets stay independent across a fork, self-loop and join" {
 }
 
 ///|
+test "incremental liveness agrees with full iteration on every three-block graph" {
+  let analyzer = resource_fixture()
+  let counter = analyzer.catalog.stored(0)
+  let ready = analyzer.catalog.stored(1)
+  // The two reads start independent propagation waves. A write cuts only
+  // the first one, and a self-loop alone must never create a live value.
+  let effects = [
+    analyzer.expr(counter),
+    ResourceEffect::write(0),
+    analyzer.expr(ready),
+  ]
+  let labels = [0, 1, 2]
+  for mask in 0..<512 {
+    let successors = labels.map(i => {
+      labels.filter(j => (mask & (1 << (3 * i + j))) != 0)
+    })
+    // Synchronous reference solver, starting at bottom. A shortest
+    // propagation path visits at most three distinct blocks.
+    let mut expected = effects.map(_ => Set([]))
+    for _ in labels {
+      expected = effects.mapi((i, effect) => {
+        let out = Set([])
+        for j in successors[i] {
+          out.union_in_place(expected[j])
+        }
+        effect.reads.union(out.difference(effect.kills))
+      })
+    }
+    let plan = ResourcePlan::solve(
+      analyzer.catalog,
+      Map([]),
+      effects,
+      effects.map(_ => ResourceUsage::new()),
+      successors,
+    )
+    assert_true(plan.live == expected)
+  }
+  assert_true(effects[0].reads == Set([0]))
+  assert_true(effects[1].reads.is_empty())
+  assert_true(effects[2].reads == Set([1]))
+}
+
+///|
 test "resource liveness joins loops and rejects a missing edge dependency" {
   let analyzer = resource_fixture()
   let counter = analyzer.catalog.stored(0)
@@ -143,7 +180,7 @@ test "resource liveness joins loops and rejects a missing edge dependency" {
     analyzer.catalog,
     Map([]),
     effects,
-    effects.map(_ => Set([0, 1])),
+    effects.map(_ => ResourceUsage::new()),
     [[1], [2, 3], [1], []],
   )
   assert_true(plan.live[0] == Set([1]))
