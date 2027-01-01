@@ -399,8 +399,8 @@ pub fn SmallIntSet::difference(
 pub fn SmallIntSet::disjoint(self : SmallIntSet, other : SmallIntSet) -> Bool {
   let bitmask1 = self.0[0]
   let bitmask2 = other.0[0]
-  if (bitmask1 & bitmask2) != 0 {
-    return false
+  if (bitmask1 & bitmask2) == 0 {
+    return true
   }
   let mut i = 1
   let mut j = 1
