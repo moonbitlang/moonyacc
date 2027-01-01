@@ -394,6 +394,16 @@ test "@small_int_set.disjoint/empty_sets" {
 }
 
 ///|
+test "@small_int_set.disjoint/non_overlapping_same_word" {
+  // Different elements of the same 32-bit word.
+  let set1 = @small_int_set.singleton(1).add(40)
+  let set2 = @small_int_set.singleton(2).add(41)
+  assert_true(set1.disjoint(set2))
+  assert_true(set2.disjoint(set1))
+  assert_false(set1.disjoint(set2.add(40)))
+}
+
+///|
 test "@small_int_set.disjoint/non_overlapping" {
   // Create two sets with elements in different words (chunks of 32 bits)
   let mut set1 = @small_int_set.empty()

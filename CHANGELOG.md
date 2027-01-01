@@ -4,6 +4,7 @@
 - Add direct optimization levels: O1 by default, O2 with bounded state specialization and runtime storage optimization, and O0 currently using the O1 pipeline.
 - Fuse eligible direct O2 parser regions into a single function with local state and structured inter-region transfers.
 - Add `--input-layout token-only` for array and pull input with `Unit` positions across all backends.
+- Fix the LR(1) construction merging states it must keep apart, which created spurious reduce/reduce conflicts and rejected valid inputs.
 - Emit derived traits using MoonBit's `#derive(...)` attribute syntax.
 
 ## 0.7.0

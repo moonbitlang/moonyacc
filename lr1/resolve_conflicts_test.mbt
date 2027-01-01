@@ -76,3 +76,25 @@ test "nonassoc can remove every action from a state" {
     .any(state => state.forbid_default_reduction && state.action.is_empty()),
   )
 }
+
+///|
+test "states whose merge would create a conflict are kept apart" {
+  // After ID, a Name is followed by EOF or EQ and a Field by ID; but after
+  // LB ID, a Name is followed by RB and a Field by EQ or ID. Merging the two
+  // states would create a reduce/reduce conflict on EQ.
+  let grammar = @grm.build(fn(ctx) {
+    ignore(ctx.add_production("Start", ["File"]))
+    ignore(ctx.add_production("File", ["Terms", "EOF"]))
+    ignore(ctx.add_production("Terms", ["Term"]))
+    ignore(ctx.add_production("Terms", ["Terms", "EQ"]))
+    ignore(ctx.add_production("Term", ["Name"]))
+    ignore(ctx.add_production("Term", ["Field", "ID"]))
+    ignore(ctx.add_production("Term", ["LB", "Field", "EQ"]))
+    ignore(ctx.add_production("Term", ["LB", "Term", "RB"]))
+    ignore(ctx.add_production("Name", ["ID"]))
+    ignore(ctx.add_production("Field", ["ID"]))
+    ctx.set_start("Start")
+  })
+  let automaton = @lr1.Automaton::build(grammar, user_eoi=false)
+  assert_eq(automaton.conflicts.size(), 0)
+}
